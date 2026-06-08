@@ -1,0 +1,62 @@
+{
+  "version": "1.0.0",
+  "timestamp": "2026-06-05T14:15:49.292564",
+  "test_id": "xperf_qwen3-8b_20260605_141724",
+  "framework_info": {
+    "backend": "N/A",
+    "engine": "N/A",
+    "version": "N/A",
+    "api": "openai-chat"
+  },
+  "model_info": {
+    "model_name": "qwen3-8b",
+    "parameters_size": "N/A",
+    "model_type": "llm",
+    "quantization": "N/A",
+    "vocab_size": null
+  },
+  "engine_config": {
+    "tensor_parallel_size": null,
+    "pipeline_parallel_size": null,
+    "max_batch_size": 1,
+    "max_model_len": null,
+    "gpu_memory_utilization": null,
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "max_tokens": 128,
+    "seed": 42,
+    "timeout": 300.0
+  },
+  "deploy_config": {
+    "replicas": 1,
+    "resource_allocation": {
+      "cpu": "N/A",
+      "memory": "N/A",
+      "accelerator_count": null,
+      "accelerator_type": "N/A"
+    }
+  },
+  "xperf_config": {
+    "num_requests": 100,
+    "request_rate": "inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf",
+    "max_concurrency": "1,2,3,4,6,8,10,12,16,24,32,50,75,100",
+    "burstiness": 1.0,
+    "dataset_name": "random",
+    "dataset_path": null,
+    "warmup_requests": 0,
+    "stream_mode": "streaming"
+  },
+  "individual_metrics": "individual_metrics.json",
+  "summary_metrics": "summary_metrics.json",
+  "monitoring_metrics": "monitoring_metrics.json",
+  "metadata": {
+    "author": "xperf-cli",
+    "tags": [
+      "llm",
+      "random"
+    ],
+    "notes": "",
+    "test_type": "serving",
+    "drive_mode": "concurrency"
+  }
+}
