@@ -29,13 +29,17 @@ export VLLM_CASE01_PROFILE=1
 ### 1.2 抓取日志
 
 ```bash
-# 离线脚本（GPU 或 NPU 容器内）
-python scripts/inference_trace/run_offline_trace.py \
-  --model Qwen/Qwen3-0.6B \
-  --prompt "解释一下注意力机制" \
-  --max-tokens 8 2>&1 | tee vllm.trace.log
+# 改 run_offline_trace.py 顶部常量后执行
+python scripts/inference_trace/run_offline_trace.py 2>&1 | tee /code/vllm.trace.log
 
-grep INFERENCE_TRACE vllm.trace.log
+# Transformer 底层（Q/K/V、softmax、KV cache）
+python scripts/inference_trace/run_transformer_lab.py 2>&1 | tee transformer.lab.log
+
+grep INFERENCE_TRACE /code/vllm.trace.log
+
+# 在线服务（sglang-router + vLLM engine，与线上一致）
+bash scripts/inference_trace/run_serve_trace.sh /code/vllm.log
+# 发请求后: grep INFERENCE_TRACE /code/vllm.log
 
 # 汇总各 phase 出现次数
 bash scripts/inference_trace/analyze_trace.sh vllm.trace.log
@@ -308,8 +312,8 @@ Decode 高并发时应大量看到 `replay` + `step_kind=uniform_decode`。
 
 ```bash
 export VLLM_INFERENCE_TRACE=1 VLLM_LOGGING_LEVEL=INFO
-python scripts/inference_trace/run_offline_trace.py \
-  --prompt "Hello" --max-tokens 3 2>&1 | tee /tmp/trace.log
+# 先把 run_offline_trace.py 里 PROMPT="Hello" MAX_TOKENS=3
+python scripts/inference_trace/run_offline_trace.py 2>&1 | tee /tmp/trace.log
 
 grep 'phase=schedule ' /tmp/trace.log       # 第 1 步 step_kind=prefill
 grep 'phase=schedule_req' /tmp/trace.log    # 第 1 步 req_phase=prefill_start

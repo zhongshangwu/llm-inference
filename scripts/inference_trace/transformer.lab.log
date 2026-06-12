@@ -1,0 +1,233 @@
+# >>> 教学精读版（逐段讲解 + 延伸学习）见同目录 transformer.lab.annotated.md <<<
+`torch_dtype` is deprecated! Use `dtype` instead!
+
+========================================================================
+  0. 环境
+========================================================================
+  MODEL_PATH: /data/models/qwen3-8b
+  device: npu
+  dtype: torch.float16
+  [讲解] Eager Transformers 前向，看清 tensor 形状与 Attention 数学（非 vLLM 吞吐测试）。
+
+========================================================================
+  1. Tokenizer
+========================================================================
+  [讲解] chat_template 把多轮对话格式化成模型输入 token 序列。
+  prompt: '解释一下注意力机制'
+  prompt_len: 12
+  input_ids: [151644, 872, 198, 104136, 100158, 108260, 100674, 151645, 198, 151644, 77091, 198]
+    [0] id=151644  '<|im_start|>'
+    [1] id=   872  'user'
+    [2] id=   198  '\n'
+    [3] id=104136  '解释'
+    [4] id=100158  '一下'
+    [5] id=108260  '注意力'
+    [6] id=100674  '机制'
+    [7] id=151645  '<|im_end|>'
+    [8] id=   198  '\n'
+    [9] id=151644  '<|im_start|>'
+    [10] id= 77091  'assistant'
+    [11] id=   198  '\n'
+  [讲解] Tokenizer 把 UTF-8 文本切成 subword token；prefill 计算量 ∝ prompt_len。
+
+========================================================================
+  2. 模型配置
+========================================================================
+
+Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]
+Loading checkpoint shards:  20%|██        | 1/5 [00:05<00:20,  5.08s/it]
+Loading checkpoint shards:  40%|████      | 2/5 [00:12<00:19,  6.42s/it]
+Loading checkpoint shards:  60%|██████    | 3/5 [00:20<00:13,  6.98s/it]
+Loading checkpoint shards:  80%|████████  | 4/5 [00:24<00:05,  5.84s/it]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:25<00:00,  4.27s/it]
+Loading checkpoint shards: 100%|██████████| 5/5 [00:25<00:00,  5.14s/it]
+  num_hidden_layers: 36
+  hidden_size: 4096
+  num_attention_heads (Q): 32
+  num_key_value_heads (K/V): 8
+  head_dim: 128
+  vocab_size: 151936
+  [讲解] GQA：K/V 头数 ≤ Q 头数，KV cache 按 kv_heads 存，计算时 broadcast 到全部 Q heads。
+
+========================================================================
+  3. Embedding 查表
+========================================================================
+  embed_weight: shape=(151936, 4096) dtype=torch.float16 device=npu:0
+  inputs_embeds: shape=(1, 12, 4096) dtype=torch.float16 device=npu:0
+  [讲解] 每个 token id 查一行 [4096] 向量 → 得到 [12, 4096]。
+
+========================================================================
+  4. Prefill（整段 prompt 一次 forward）
+========================================================================
+  [讲解] 一次送入全部 prompt token；每层算出 K/V 并写入 past_key_values。
+  logits: shape=(1, 12, 151936) dtype=torch.float16 device=npu:0
+  [讲解] logits[b,t,v]：位置 t 上对词表每个字的打分；采样一般用 logits[:,-1,:]。
+  last position argmax: 151667 '<think>'
+  past_key_values 层数: 36
+  layer0 K: shape=(1, 8, 12, 128) dtype=torch.float16 device=npu:0
+  layer0 V: shape=(1, 8, 12, 128) dtype=torch.float16 device=npu:0
+  [讲解] KV cache 每层: [batch, kv_heads, seq_len, head_dim]，prefill 后 seq_len=12。
+
+--- 各层 KV cache（prefill 后） ---
+  layer 0: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 1: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 2: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 3: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 4: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 5: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 6: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 7: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 8: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer 9: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer10: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer11: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer12: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer13: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer14: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer15: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer16: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer17: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer18: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer19: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer20: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer21: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer22: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer23: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer24: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer25: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer26: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer27: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer28: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer29: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer30: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer31: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer32: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer33: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer34: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+  layer35: K(1, 8, 12, 128)  V(1, 8, 12, 128)
+
+--- Layer 0 | prefill ---
+  hidden_in: shape=(1, 12, 4096) dtype=torch.float16 device=npu:0
+  [讲解] 线性投影：hidden → Q, K, V
+  Q: shape=(1, 32, 12, 128) dtype=torch.float16 device=npu:0
+  K (含历史 cache): shape=(1, 32, 12, 128) dtype=torch.float16 device=npu:0
+  V: shape=(1, 32, 12, 128) dtype=torch.float16 device=npu:0
+  [讲解] scores = Q @ K^T / sqrt(head_dim)；当前 scores shape=(1, 32, 12, 12) dtype=torch.float32 device=npu:0
+  attn_weights (softmax 后): shape=(1, 32, 12, 12) dtype=torch.float16 device=npu:0
+  attn_out: shape=(1, 12, 4096) dtype=torch.float16 device=npu:0
+  [讲解] Head-0 权重矩阵 (12×12)，行=query 位，列=key 位：
+    q[0]: 1.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[1]: 0.019 0.981 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[2]: 0.002 0.338 0.660 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[3]: 0.001 0.073 0.852 0.074 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[4]: 0.002 0.113 0.397 0.111 0.377 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[5]: 0.006 0.045 0.127 0.056 0.479 0.286 0.000 0.000 0.000 0.000 0.000 0.000
+    q[6]: 0.002 0.071 0.224 0.091 0.259 0.096 0.258 0.000 0.000 0.000 0.000 0.000
+    q[7]: 0.032 0.583 0.024 0.032 0.143 0.015 0.172 0.000 0.000 0.000 0.000 0.000
+    ...
+  [讲解] prefill：上三角为 0（causal mask），每个 token 只能看自己和之前的 token。
+
+--- Layer 35 | prefill ---
+  hidden_in: shape=(1, 12, 4096) dtype=torch.float16 device=npu:0
+  [讲解] 线性投影：hidden → Q, K, V
+  Q: shape=(1, 32, 12, 128) dtype=torch.float16 device=npu:0
+  K (含历史 cache): shape=(1, 32, 12, 128) dtype=torch.float16 device=npu:0
+  V: shape=(1, 32, 12, 128) dtype=torch.float16 device=npu:0
+  [讲解] scores = Q @ K^T / sqrt(head_dim)；当前 scores shape=(1, 32, 12, 12) dtype=torch.float32 device=npu:0
+  attn_weights (softmax 后): shape=(1, 32, 12, 12) dtype=torch.float16 device=npu:0
+  attn_out: shape=(1, 12, 4096) dtype=torch.float16 device=npu:0
+  [讲解] Head-0 权重矩阵 (12×12)，行=query 位，列=key 位：
+    q[0]: 1.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[1]: 0.913 0.087 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[2]: 0.939 0.014 0.047 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[3]: 0.965 0.008 0.011 0.016 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[4]: 0.973 0.004 0.007 0.011 0.005 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+    q[5]: 0.937 0.007 0.008 0.017 0.005 0.026 0.000 0.000 0.000 0.000 0.000 0.000
+    q[6]: 0.952 0.007 0.007 0.010 0.004 0.009 0.012 0.000 0.000 0.000 0.000 0.000
+    q[7]: 0.927 0.012 0.024 0.003 0.002 0.003 0.005 0.023 0.000 0.000 0.000 0.000
+    ...
+  [讲解] prefill：上三角为 0（causal mask），每个 token 只能看自己和之前的 token。
+
+========================================================================
+  5. Decode（每步 1 token，共 3 步）
+========================================================================
+  [讲解] 每步 input_ids=[1,1]，Q 长度=1；K/V 从 cache 读全部历史再 append 新 K/V。
+
+--- Decode step 1 ---
+  input token: id=151667 '<think>'
+  position_id: 12
+  cache_len before forward: 12
+
+--- Layer 0 | decode_step_1 ---
+  hidden_in: shape=(1, 1, 4096) dtype=torch.float16 device=npu:0
+  [讲解] 线性投影：hidden → Q, K, V
+  Q: shape=(1, 32, 1, 128) dtype=torch.float16 device=npu:0
+  K (含历史 cache): shape=(1, 32, 14, 128) dtype=torch.float16 device=npu:0
+  V: shape=(1, 32, 14, 128) dtype=torch.float16 device=npu:0
+  [讲解] scores = Q @ K^T / sqrt(head_dim)；当前 scores shape=(1, 32, 1, 14) dtype=torch.float16 device=npu:0
+  attn_weights (softmax 后): shape=(1, 32, 1, 14) dtype=torch.float16 device=npu:0
+  attn_out: shape=(1, 1, 4096) dtype=torch.float16 device=npu:0
+  [讲解] Head-0 权重矩阵 (1×14)，行=query 位，列=key 位：
+    q[0]: 0.003 0.001 0.000 0.108 0.311 0.001 0.015 0.000 0.000 0.004 0.466 0.088 0.001 0.001
+  [讲解] decode：Q 只有 1 行，权重覆盖全部历史 K（长度=已生成 token 数）。
+  layer0 K after forward: shape=(1, 8, 14, 128) dtype=torch.float16 device=npu:0
+  [讲解] cache seq_len 增至 14；下一步继续 append。
+
+--- Decode step 2 ---
+  input token: id=198 '\n'
+  position_id: 14
+  cache_len before forward: 14
+
+--- Layer 0 | decode_step_2 ---
+  hidden_in: shape=(1, 1, 4096) dtype=torch.float16 device=npu:0
+  [讲解] 线性投影：hidden → Q, K, V
+  Q: shape=(1, 32, 1, 128) dtype=torch.float16 device=npu:0
+  K (含历史 cache): shape=(1, 32, 16, 128) dtype=torch.float16 device=npu:0
+  V: shape=(1, 32, 16, 128) dtype=torch.float16 device=npu:0
+  [讲解] scores = Q @ K^T / sqrt(head_dim)；当前 scores shape=(1, 32, 1, 16) dtype=torch.float16 device=npu:0
+  attn_weights (softmax 后): shape=(1, 32, 1, 16) dtype=torch.float16 device=npu:0
+  attn_out: shape=(1, 1, 4096) dtype=torch.float16 device=npu:0
+  [讲解] Head-0 权重矩阵 (1×16)，行=query 位，列=key 位：
+    q[0]: 0.000 0.010 0.008 0.405 0.190 0.082 0.207 0.009 0.012 0.000 0.023 0.014 0.000 0.000 0.020 0.020
+  [讲解] decode：Q 只有 1 行，权重覆盖全部历史 K（长度=已生成 token 数）。
+  layer0 K after forward: shape=(1, 8, 16, 128) dtype=torch.float16 device=npu:0
+  [讲解] cache seq_len 增至 16；下一步继续 append。
+
+--- Decode step 3 ---
+  input token: id=106287 '嗯'
+  position_id: 16
+  cache_len before forward: 16
+
+--- Layer 0 | decode_step_3 ---
+  hidden_in: shape=(1, 1, 4096) dtype=torch.float16 device=npu:0
+  [讲解] 线性投影：hidden → Q, K, V
+  Q: shape=(1, 32, 1, 128) dtype=torch.float16 device=npu:0
+  K (含历史 cache): shape=(1, 32, 18, 128) dtype=torch.float16 device=npu:0
+  V: shape=(1, 32, 18, 128) dtype=torch.float16 device=npu:0
+  [讲解] scores = Q @ K^T / sqrt(head_dim)；当前 scores shape=(1, 32, 1, 18) dtype=torch.float16 device=npu:0
+  attn_weights (softmax 后): shape=(1, 32, 1, 18) dtype=torch.float16 device=npu:0
+  attn_out: shape=(1, 1, 4096) dtype=torch.float16 device=npu:0
+  [讲解] Head-0 权重矩阵 (1×18)，行=query 位，列=key 位：
+    q[0]: 0.003 0.027 0.073 0.019 0.120 0.026 0.040 0.019 0.126 0.004 0.024 0.130 0.001 0.001 0.157 0.157 0.037 0.037
+  [讲解] decode：Q 只有 1 行，权重覆盖全部历史 K（长度=已生成 token 数）。
+  layer0 K after forward: shape=(1, 8, 18, 128) dtype=torch.float16 device=npu:0
+  [讲解] cache seq_len 增至 18；下一步继续 append。
+
+========================================================================
+  6. 与 vLLM INFERENCE_TRACE 对照
+========================================================================
+
+  本脚本 (Transformers)          vLLM trace
+  ---------------------          ----------
+  Tokenizer / input_ids      →   phase=tokenize
+  embed_tokens               →   phase=embed
+  prefill forward            →   schedule(prefill) + forward
+  past_key_values            →   kv_alloc (分页 block 存储)
+  decode 单 token            →   schedule(decode) + forward
+  argmax                     →   phase=sample
+  decode token piece         →   phase=detokenize
+
+  数学相同；vLLM 额外做 continuous batching、paged KV、ACL graph。
+  建议：先本脚本 → 再 run_offline_trace.py。
+
+  [讲解] 实验结束。可改 PROMPT / NUM_DECODE_STEPS / DETAIL_LAYER_INDICES 继续。

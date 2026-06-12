@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mission Studio Canvas</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2333;
+    --border: #30363d;
+    --border2: #21262d;
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --text3: #6e7681;
+    --accent: #58a6ff;
+    --accent2: #1f6feb;
+    --green: #3fb950;
+    --orange: #d29922;
+    --purple: #bc8cff;
+    --red: #f85149;
+    --yellow: #e3b341;
+    --card-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    user-select: none;
+  }
+
+  /* TOP BAR */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 48px;
+    background: rgba(13,17,23,0.95);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 16px; z-index: 1000;
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-weight: 700; font-size: 14px; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-icon {
+    width: 24px; height: 24px; background: linear-gradient(135deg, #58a6ff, #bc8cff);
+    border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+  .breadcrumb {
+    color: var(--text3); font-size: 12px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .breadcrumb span { color: var(--text2); }
+  .breadcrumb .sep { color: var(--text3); }
+  .spacer { flex: 1; }
+  .layer-tabs {
+    display: flex; gap: 2px; background: var(--surface2);
+    border-radius: 8px; padding: 3px; border: 1px solid var(--border);
+  }
+  .layer-tab {
+    padding: 4px 10px; border-radius: 6px; font-size: 11px;
+    cursor: pointer; color: var(--text3); transition: all 0.15s;
+    border: none; background: none;
+  }
+  .layer-tab.active {
+    background: var(--accent2); color: white; font-weight: 600;
+  }
+  .layer-tab:hover:not(.active) { color: var(--text); background: var(--border2); }
+  .topbar-btn {
+    padding: 5px 12px; border-radius: 6px; font-size: 12px;
+    cursor: pointer; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text2);
+    transition: all 0.15s; display: flex; align-items: center; gap: 5px;
+  }
+  .topbar-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .topbar-btn.primary { background: var(--accent2); border-color: var(--accent2); color: white; }
+  .topbar-btn.primary:hover { background: var(--accent); }
+  .progress-badge {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 3px 10px; font-size: 11px; color: var(--text2);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .progress-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  /* CANVAS */
+  #canvas-wrap {
+    position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+    overflow: hidden; cursor: grab;
+  }
+  #canvas-wrap.grabbing { cursor: grabbing; }
+  #canvas {
+    position: absolute;
+    width: 4000px; height: 3000px;
+    transform-origin: 0 0;
+  }
+
+  /* GRID */
+  #canvas::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      radial-gradient(circle, #30363d 1px, transparent 1px);
+    background-size: 32px 32px;
+    opacity: 0.4;
+  }
+
+  /* CARDS */
+  .card {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--card-shadow);
+    transition: box-shadow 0.2s, border-color 0.2s;
+    min-width: 200px;
+  }
+  .card:hover { border-color: #444c56; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+  .card.focused { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(88,166,255,0.2), var(--card-shadow); }
+  .card.linked { border-color: var(--purple); }
+
+  .card-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px 8px;
+    border-bottom: 1px solid var(--border2);
+    cursor: move;
+  }
+  .card-type-badge {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.5px;
+    padding: 2px 7px; border-radius: 4px; text-transform: uppercase;
+  }
+  .badge-mission { background: rgba(63,185,80,0.15); color: var(--green); }
+  .badge-markdown { background: rgba(88,166,255,0.15); color: var(--accent); }
+  .badge-heatmap { background: rgba(210,153,34,0.15); color: var(--orange); }
+  .badge-chat { background: rgba(188,140,255,0.15); color: var(--purple); }
+  .badge-quiz { background: rgba(248,81,73,0.15); color: var(--red); }
+  .badge-note { background: rgba(227,179,65,0.15); color: var(--yellow); }
+  .badge-trace { background: rgba(88,166,255,0.1); color: #79c0ff; }
+
+  .card-title { font-size: 12px; font-weight: 600; color: var(--text2); flex: 1; }
+  .card-actions { display: flex; gap: 4px; }
+  .card-btn {
+    width: 22px; height: 22px; border-radius: 5px;
+    border: none; background: none; color: var(--text3);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; transition: all 0.15s;
+  }
+  .card-btn:hover { background: var(--border2); color: var(--text); }
+
+  .card-body { padding: 14px; }
+
+  /* MISSION CARD */
+  .mission-card { width: 300px; }
+  .mission-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .mission-desc { font-size: 12px; color: var(--text2); line-height: 1.6; margin-bottom: 12px; }
+  .mission-criteria { list-style: none; }
+  .mission-criteria li {
+    font-size: 11px; color: var(--text2); padding: 4px 0;
+    display: flex; align-items: flex-start; gap: 6px; line-height: 1.5;
+  }
+  .criterion-icon { color: var(--text3); margin-top: 1px; flex-shrink: 0; }
+  .criterion-icon.done { color: var(--green); }
+  .mission-meta {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border2);
+    display: flex; gap: 12px;
+  }
+  .meta-item { font-size: 10px; color: var(--text3); display: flex; align-items: center; gap: 4px; }
+  .meta-val { color: var(--text2); font-weight: 600; }
+
+  /* MARKDOWN CARD */
+  .markdown-card { width: 380px; }
+  .md-content { font-size: 12px; line-height: 1.8; color: var(--text2); user-select: text; cursor: text; }
+  .md-content h2 { font-size: 13px; font-weight: 700; color: var(--text); margin: 0 0 10px; }
+  .md-content h3 { font-size: 12px; font-weight: 600; color: var(--accent); margin: 12px 0 6px; }
+  .md-content p { margin-bottom: 8px; }
+  .md-content code {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 4px; padding: 1px 5px; font-family: 'SF Mono', monospace;
+    font-size: 11px; color: #79c0ff;
+  }
+  .shape-block {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 8px; padding: 10px 12px; margin: 8px 0;
+    font-family: 'SF Mono', monospace; font-size: 11px;
+  }
+  .shape-row {
+    display: flex; align-items: center; gap: 8px; padding: 3px 0;
+    cursor: pointer; border-radius: 4px; padding: 4px 6px; margin: 1px -6px;
+    transition: background 0.15s;
+  }
+  .shape-row:hover { background: rgba(88,166,255,0.08); }
+  .shape-row.selected { background: rgba(88,166,255,0.15); border-radius: 4px; }
+  .shape-key { color: var(--accent); min-width: 60px; }
+  .shape-val { color: #79c0ff; }
+  .shape-desc { color: var(--text3); font-size: 10px; margin-left: auto; }
+  .highlight-text {
+    background: rgba(88,166,255,0.2); border-bottom: 1px solid var(--accent);
+    border-radius: 2px; cursor: pointer;
+  }
+  .highlight-text.purple { background: rgba(188,140,255,0.2); border-bottom-color: var(--purple); }
+  .highlight-text.orange { background: rgba(210,153,34,0.2); border-bottom-color: var(--orange); }
+
+  /* HEATMAP CARD */
+  .heatmap-card { width: 340px; }
+  .heatmap-canvas-wrap { position: relative; }
+  canvas.heatmap { border-radius: 6px; display: block; width: 100%; }
+  .heatmap-legend {
+    display: flex; align-items: center; gap: 6px; margin-top: 8px;
+  }
+  .legend-bar {
+    flex: 1; height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, #0f1117, #1565c0, #00bcd4, #f39c12, #e74c3c);
+  }
+  .legend-label { font-size: 10px; color: var(--text3); }
+  .heatmap-tabs {
+    display: flex; gap: 4px; margin-bottom: 10px;
+  }
+  .htab {
+    padding: 3px 10px; border-radius: 5px; font-size: 10px;
+    cursor: pointer; border: 1px solid var(--border2);
+    background: none; color: var(--text3); transition: all 0.15s;
+  }
+  .htab.active { background: var(--surface2); color: var(--accent); border-color: var(--accent2); }
+  .heatmap-info {
+    margin-top: 8px; padding: 6px 8px; background: var(--surface2);
+    border-radius: 6px; font-size: 10px; color: var(--text3); line-height: 1.6;
+  }
+  .heatmap-info span { color: var(--text2); }
+
+  /* CHAT CARD */
+  .chat-card { width: 360px; }
+  .chat-anchor {
+    background: rgba(88,166,255,0.08); border: 1px solid rgba(88,166,255,0.2);
+    border-radius: 6px; padding: 6px 10px; margin-bottom: 10px;
+    font-size: 10px; color: var(--accent); display: flex; align-items: center; gap: 6px;
+  }
+  .anchor-icon { opacity: 0.7; }
+  .chat-messages { display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .msg { display: flex; gap: 8px; }
+  .msg-avatar {
+    width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 11px;
+  }
+  .msg-user .msg-avatar { background: var(--accent2); color: white; }
+  .msg-coach .msg-avatar { background: linear-gradient(135deg, #bc8cff, #58a6ff); color: white; }
+  .msg-bubble {
+    flex: 1; font-size: 12px; line-height: 1.7; color: var(--text2);
+    background: var(--surface2); border-radius: 8px; padding: 8px 10px;
+  }
+  .msg-user .msg-bubble { background: rgba(31,111,235,0.15); color: var(--text); }
+  .msg-evidence {
+    margin-top: 6px; padding: 4px 8px;
+    background: rgba(188,140,255,0.08); border-left: 2px solid var(--purple);
+    border-radius: 0 4px 4px 0; font-size: 10px; color: var(--text3);
+  }
+  .msg-evidence span { color: var(--purple); }
+  .chat-input-wrap {
+    margin-top: 10px; display: flex; gap: 6px;
+  }
+  .chat-input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 10px; font-size: 12px; color: var(--text);
+    outline: none; font-family: inherit;
+  }
+  .chat-input:focus { border-color: var(--accent2); }
+  .chat-send {
+    width: 32px; height: 32px; border-radius: 8px; border: none;
+    background: var(--accent2); color: white; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+    transition: background 0.15s; flex-shrink: 0;
+  }
+  .chat-send:hover { background: var(--accent); }
+  .typing-indicator {
+    display: flex; gap: 3px; align-items: center; padding: 4px 0;
+  }
+  .typing-dot {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--text3);
+    animation: typing 1.2s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing { 0%,60%,100%{opacity:0.3;transform:scale(1)} 30%{opacity:1;transform:scale(1.2)} }
+
+  /* QUIZ CARD */
+  .quiz-card { width: 340px; }
+  .quiz-question { font-size: 13px; color: var(--text); margin-bottom: 12px; line-height: 1.6; font-weight: 500; }
+  .quiz-options { display: flex; flex-direction: column; gap: 6px; }
+  .quiz-option {
+    padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px; color: var(--text2);
+    transition: all 0.15s; display: flex; align-items: center; gap: 8px;
+    background: var(--surface2);
+  }
+  .quiz-option:hover:not(.disabled) { border-color: var(--accent2); color: var(--text); }
+  .quiz-option.selected { border-color: var(--accent); background: rgba(88,166,255,0.1); color: var(--text); }
+  .quiz-option.correct { border-color: var(--green); background: rgba(63,185,80,0.1); color: var(--green); }
+  .quiz-option.wrong { border-color: var(--red); background: rgba(248,81,73,0.1); color: var(--red); }
+  .quiz-option.disabled { cursor: default; }
+  .option-key {
+    width: 20px; height: 20px; border-radius: 4px; border: 1px solid currentColor;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; flex-shrink: 0;
+  }
+  .quiz-feedback {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+    font-size: 12px; line-height: 1.6; display: none;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(63,185,80,0.1); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+  .quiz-feedback.wrong { background: rgba(248,81,73,0.1); color: #ff7b72; border: 1px solid rgba(248,81,73,0.3); }
+  .quiz-checkpoint {
+    margin-top: 10px; padding: 6px 10px; border-radius: 6px;
+    font-size: 11px; display: none; align-items: center; gap: 6px;
+  }
+  .quiz-checkpoint.show { display: flex; }
+  .quiz-checkpoint.pass { background: rgba(63,185,80,0.1); color: var(--green); }
+
+  /* NOTE CARD */
+  .note-card { width: 260px; }
+  .note-textarea {
+    width: 100%; background: transparent; border: none; outline: none;
+    color: var(--text2); font-size: 12px; line-height: 1.7; resize: none;
+    font-family: inherit; min-height: 80px;
+  }
+
+  /* TRACE CARD */
+  .trace-card { width: 420px; }
+  .trace-timeline { display: flex; flex-direction: column; gap: 4px; }
+  .trace-phase {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    border-radius: 6px; cursor: pointer; transition: background 0.15s;
+  }
+  .trace-phase:hover { background: var(--surface2); }
+  .trace-phase.active { background: rgba(88,166,255,0.08); }
+  .phase-bar {
+    height: 20px; border-radius: 4px; display: flex; align-items: center;
+    padding: 0 8px; font-size: 10px; font-weight: 600; white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .phase-tokenize { background: rgba(63,185,80,0.2); color: var(--green); width: 60px; }
+  .phase-prefill { background: rgba(88,166,255,0.2); color: var(--accent); width: 120px; }
+  .phase-decode { background: rgba(188,140,255,0.2); color: var(--purple); }
+  .phase-info { font-size: 10px; color: var(--text3); }
+  .phase-info span { color: var(--text2); }
+  .trace-axis {
+    display: flex; justify-content: space-between;
+    padding: 4px 8px; font-size: 9px; color: var(--text3);
+    border-top: 1px solid var(--border2); margin-top: 4px;
+  }
+
+  /* SVG CONNECTIONS */
+  #connections-svg {
+    position: absolute; top: 0; left: 0;
+    width: 4000px; height: 3000px;
+    pointer-events: none; z-index: 5;
+  }
+  .connection-line {
+    fill: none; stroke-width: 1.5;
+    stroke-dasharray: 5,4;
+    opacity: 0.6;
+  }
+  .conn-explains { stroke: var(--accent); }
+  .conn-references { stroke: var(--purple); }
+  .conn-derived { stroke: var(--orange); }
+
+  /* CONTEXT MENU */
+  #context-menu {
+    position: fixed; z-index: 2000;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+    display: none; min-width: 180px;
+  }
+  #context-menu.show { display: block; animation: menuIn 0.12s ease; }
+  @keyframes menuIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+  .menu-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 6px; cursor: pointer;
+    font-size: 12px; color: var(--text2); transition: all 0.1s;
+  }
+  .menu-item:hover { background: var(--surface2); color: var(--text); }
+  .menu-item .mi-icon { width: 16px; text-align: center; font-size: 13px; }
+  .menu-sep { height: 1px; background: var(--border2); margin: 4px 0; }
+  .menu-label { padding: 4px 10px; font-size: 10px; color: var(--text3); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
+
+  /* SELECTION HIGHLIGHT */
+  .sel-highlight {
+    background: rgba(88,166,255,0.25);
+    border-radius: 2px;
+    outline: 1px solid rgba(88,166,255,0.5);
+  }
+
+  /* FOCUS OVERLAY */
+  #focus-overlay {
+    position: fixed; inset: 0; background: rgba(13,17,23,0.85);
+    z-index: 500; display: none; backdrop-filter: blur(4px);
+  }
+  #focus-overlay.show { display: block; }
+  .card.in-focus { z-index: 600 !important; }
+
+  /* MINIMAP */
+  #minimap {
+    position: fixed; bottom: 16px; right: 16px;
+    width: 160px; height: 100px;
+    background: rgba(22,27,34,0.9); border: 1px solid var(--border);
+    border-radius: 8px; z-index: 900; overflow: hidden;
+  }
+  #minimap-viewport {
+    position: absolute; border: 1px solid var(--accent);
+    background: rgba(88,166,255,0.1); border-radius: 2px;
+  }
+  .minimap-card {
+    position: absolute; background: var(--border);
+    border-radius: 2px; opacity: 0.7;
+  }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 130px; right: 16px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 12px; color: var(--text2);
+    z-index: 1500; display: none;
+    box-shadow: var(--card-shadow);
+    animation: toastIn 0.2s ease;
+  }
+  @keyframes toastIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* RECORDER PANEL */
+  #recorder-panel {
+    position: fixed; right: 0; top: 48px; bottom: 0; width: 280px;
+    background: rgba(13,17,23,0.97); border-left: 1px solid var(--border);
+    z-index: 800; transform: translateX(100%); transition: transform 0.25s ease;
+    overflow-y: auto;
+  }
+  #recorder-panel.open { transform: translateX(0); }
+  .panel-header {
+    padding: 14px 16px; border-bottom: 1px solid var(--border2);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .panel-close { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; }
+  .recorder-step {
+    padding: 10px 16px; border-bottom: 1px solid var(--border2);
+    display: flex; gap: 10px;
+  }
+  .step-num {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--surface2); border: 1px solid var(--border);
+    font-size: 10px; color: var(--text3); display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0; margin-top: 1px;
+  }
+  .step-num.done { background: rgba(63,185,80,0.15); border-color: var(--green); color: var(--green); }
+  .step-content { flex: 1; }
+  .step-action { font-size: 11px; color: var(--text2); font-weight: 500; }
+  .step-detail { font-size: 10px; color: var(--text3); margin-top: 2px; line-height: 1.5; }
+  .step-time { font-size: 9px; color: var(--text3); margin-top: 3px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ZOOM CONTROLS */
+  #zoom-controls {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px;
+    background: rgba(22,27,34,0.95); border: 1px solid var(--border);
+    border-radius: 10px; padding: 4px 8px; z-index: 900;
+  }
+  .zoom-btn {
+    width: 28px; height: 28px; border-radius: 6px; border: none;
+    background: none; color: var(--text2); cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .zoom-btn:hover { background: var(--surface2); color: var(--text); }
+  #zoom-label { font-size: 11px; color: var(--text3); min-width: 40px; text-align: center; }
+
+  /* INTRO */
+  #intro-overlay {
+    position: fixed; inset: 0; background: rgba(13,17,23,0.97);
+    z-index: 3000; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(8px);
+  }
+  .intro-box {
+    max-width: 520px; padding: 40px; text-align: center;
+  }
+  .intro-logo {
+    width: 56px; height: 56px; background: linear-gradient(135deg, #58a6ff, #bc8cff);
+    border-radius: 16px; margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center; font-size: 24px;
+  }
+  .intro-title { font-size: 24px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .intro-sub { font-size: 14px; color: var(--text2); margin-bottom: 24px; line-height: 1.6; }
+  .intro-steps {
+    text-align: left; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px; margin-bottom: 24px;
+  }
+  .intro-step {
+    display: flex; gap: 10px; padding: 6px 0; font-size: 12px; color: var(--text2);
+  }
+  .intro-step-num {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--accent2);
+    color: white; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .intro-start {
+    padding: 12px 32px; background: var(--accent2); color: white;
+    border: none; border-radius: 10px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .intro-start:hover { background: var(--accent); }
+
+  /* LINK MODE */
+  .card.link-source { border-color: var(--orange) !important; cursor: crosshair !important; }
+  .card.link-target-hover { border-color: var(--green) !important; }
+
+  /* ANIMATIONS */
+  .card-appear { animation: cardAppear 0.25s ease; }
+  @keyframes cardAppear {
+    from { opacity: 0; transform: scale(0.92) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="intro-overlay">
+  <div class="intro-box">
+    <div class="intro-logo">🎯</div>
+    <div class="intro-title">Mission Studio Canvas</div>
+    <div class="intro-sub">一个无边界 AI 学习画布。在同一个工作台上阅读、实验、提问、连接，构建你的理解地图。</div>
+    <div class="intro-steps">
+      <div class="intro-step"><div class="intro-step-num">1</div><div>在 Markdown 卡片中<strong style="color:var(--text)">选中任意文字</strong>，弹出 Ask Coach 菜单</div></div>
+      <div class="intro-step"><div class="intro-step-num">2</div><div>Coach 在画布上<strong style="color:var(--text)">生成对话卡片</strong>，并保持引用关系</div></div>
+      <div class="intro-step"><div class="intro-step-num">3</div><div>拖拽卡片、缩放画布、<strong style="color:var(--text)">查看 Heatmap</strong>、完成 Quiz</div></div>
+      <div class="intro-step"><div class="intro-step-num">4</div><div>点击顶栏 <strong style="color:var(--text)">Recorder</strong> 查看你的学习过程记录</div></div>
+    </div>
+    <button class="intro-start" onclick="startDemo()">开始体验 →</button>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="logo">
+    <div class="logo-icon">🎯</div>
+    Mission Studio
+  </div>
+  <div class="breadcrumb">
+    <span>LLM Inference Pack</span>
+    <span class="sep">›</span>
+    <span>Track A · 模型层</span>
+    <span class="sep">›</span>
+    <span style="color:var(--accent)">Mission A1</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="progress-badge">
+    <div class="progress-dot"></div>
+    <span>1 / 4 完成</span>
+  </div>
+  <div class="layer-tabs">
+    <button class="layer-tab active" onclick="setLayer('model',this)">模型层</button>
+    <button class="layer-tab" onclick="setLayer('framework',this)">框架层</button>
+    <button class="layer-tab" onclick="setLayer('system',this)">系统层</button>
+  </div>
+  <button class="topbar-btn" onclick="toggleRecorder()">📋 Recorder</button>
+  <button class="topbar-btn" onclick="addNoteCard()">＋ 笔记</button>
+  <button class="topbar-btn primary" onclick="toggleFocus()">⊙ Focus</button>
+</div>
+
+<!-- CANVAS -->
+<div id="canvas-wrap">
+  <div id="canvas">
+    <svg id="connections-svg"></svg>
+    <!-- Cards injected by JS -->
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="context-menu">
+  <div class="menu-label">选中内容操作</div>
+  <div class="menu-item" onclick="askCoach()"><span class="mi-icon">🤖</span> Ask Coach</div>
+  <div class="menu-item" onclick="explainThis()"><span class="mi-icon">💡</span> Explain this</div>
+  <div class="menu-item" onclick="quizMe()"><span class="mi-icon">❓</span> Quiz me on this</div>
+  <div class="menu-sep"></div>
+  <div class="menu-item" onclick="highlightSelection()"><span class="mi-icon">🖊</span> 高亮标注</div>
+  <div class="menu-item" onclick="createNoteFromSel()"><span class="mi-icon">📝</span> 转为笔记</div>
+</div>
+
+<!-- RECORDER PANEL -->
+<div id="recorder-panel">
+  <div class="panel-header">
+    <div class="panel-title">📋 Flight Recorder</div>
+    <button class="panel-close" onclick="toggleRecorder()">✕</button>
+  </div>
+  <div id="recorder-steps"></div>
+</div>
+
+<!-- FOCUS OVERLAY -->
+<div id="focus-overlay" onclick="exitFocus()"></div>
+
+<!-- ZOOM CONTROLS -->
+<div id="zoom-controls">
+  <button class="zoom-btn" onclick="zoomOut()">−</button>
+  <span id="zoom-label">100%</span>
+  <button class="zoom-btn" onclick="zoomIn()">＋</button>
+  <button class="zoom-btn" onclick="zoomReset()" title="重置视图" style="font-size:12px">⊡</button>
+</div>
+
+<!-- MINIMAP -->
+<div id="minimap">
+  <div id="minimap-viewport"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let scale = 1;
+let panX = 0, panY = 0;
+let isPanning = false;
+let panStartX, panStartY;
+let selectedText = '';
+let selectedCardId = null;
+let focusMode = false;
+let recorderOpen = false;
+let cardIdCounter = 100;
+let recorderSteps = [];
+let connections = [];
+let linkMode = false;
+let linkSourceId = null;
+let cards = {};
+
+const canvas = document.getElementById('canvas');
+const canvasWrap = document.getElementById('canvas-wrap');
+const svg = document.getElementById('connections-svg');
+
+// ============================================================
+// INIT
+// ============================================================
+function startDemo() {
+  document.getElementById('intro-overlay').style.display = 'none';
+  initCards();
+  updateMinimap();
+}
+
+function initCards() {
+  // Mission Brief
+  createCard('mission', 80, 80, renderMissionCard());
+  // Markdown
+  createCard('markdown', 430, 60, renderMarkdownCard());
+  // Heatmap
+  createCard('heatmap', 870, 60, renderHeatmapCard());
+  // Trace
+  createCard('trace', 80, 460, renderTraceCard());
+  // Quiz
+  createCard('quiz', 870, 460, renderQuizCard());
+
+  setTimeout(() => {
+    addConnection('card-1', 'card-2', 'explains');
+    addConnection('card-2', 'card-3', 'derived');
+    updateConnections();
+    updateMinimap();
+  }, 100);
+}
+
+function createCard(type, x, y, html, extraClass='') {
+  const id = 'card-' + (++cardIdCounter);
+  const div = document.createElement('div');
+  div.className = `card ${type}-card card-appear ${extraClass}`;
+  div.id = id;
+  div.style.left = x + 'px';
+  div.style.top = y + 'px';
+  div.innerHTML = html;
+  canvas.appendChild(div);
+  cards[id] = { id, type, x, y };
+  makeDraggable(div);
+  return id;
+}
+
+// ============================================================
+// CARD RENDERERS
+// ============================================================
+function renderMissionCard() {
+  return `
+  <div class="card-header">
+    <span class="card-type-badge badge-mission">Mission</span>
+    <span class="card-title">A1 · 看懂 Attention Shape</span>
+    <div class="card-actions">
+      <button class="card-btn" title="收起">−</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="mission-title">理解 Q/K/V Shape</div>
+    <div class="mission-desc">在一次 prefill 中，Attention 的 Q、K、V 张量各有什么形状？为什么 K/V 的 head 数和 Q 不同？</div>
+    <ul class="mission-criteria">
+      <li><span class="criterion-icon done">✓</span>说出 prompt_len = 12 的构成</li>
+      <li><span class="criterion-icon">○</span>解释 Q heads=32，K/V heads=8 的原因</li>
+      <li><span class="criterion-icon">○</span>在热力图中指出 causal mask 效果</li>
+      <li><span class="criterion-icon">○</span>预测 prompt_len 变化时 shape 如何变</li>
+    </ul>
+    <div class="mission-meta">
+      <div class="meta-item">⏱ <span class="meta-val">~20 min</span></div>
+      <div class="meta-item">🎯 <span class="meta-val">Track A · M1</span></div>
+      <div class="meta-item">📊 <span class="meta-val">1/4 完成</span></div>
+    </div>
+  </div>`;
+}
+
+function renderMarkdownCard() {
+  return `
+  <div class="card-header">
+    <span class="card-type-badge badge-markdown">Markdown</span>
+    <span class="card-title">Prefill Attention Shape</span>
+    <div class="card-actions">
+      <button class="card-btn" title="选中提问" onclick="showTip(this)">💬</button>
+      <button class="card-btn" title="聚焦">⊙</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="md-content" id="md-main" onmouseup="onTextSelect(event, 'card-102')">
+      <h2>Prefill Attention · Layer 0</h2>
+      <p>在本次运行中，prompt 为 <code>解释一下注意力机制</code>，经过 chat template 后共 <span class="highlight-text orange" title="点击了解">12 个 token</span>（7字 + 5 template token）。</p>
+      <h3>张量 Shape</h3>
+      <div class="shape-block" id="shape-block">
+        <div class="shape-row" id="row-Q" onclick="selectShapeRow('Q')">
+          <span class="shape-key">Q</span>
+          <span class="shape-val">= [1, 32, 12, 128]</span>
+          <span class="shape-desc">batch · q_heads · seq · dim</span>
+        </div>
+        <div class="shape-row" id="row-K" onclick="selectShapeRow('K')">
+          <span class="shape-key">K</span>
+          <span class="shape-val">= [1,  8, 12, 128]</span>
+          <span class="shape-desc">batch · kv_heads · seq · dim</span>
+        </div>
+        <div class="shape-row" id="row-V" onclick="selectShapeRow('V')">
+          <span class="shape-key">V</span>
+          <span class="shape-val">= [1,  8, 12, 128]</span>
+          <span class="shape-desc">batch · kv_heads · seq · dim</span>
+        </div>
+        <div class="shape-row" id="row-S" onclick="selectShapeRow('S')">
+          <span class="shape-key">scores</span>
+          <span class="shape-val">= [1, 32, 12,  12]</span>
+          <span class="shape-desc">batch · q_heads · q_seq · k_seq</span>
+        </div>
+      </div>
+      <h3>关键观察</h3>
+      <p>Q 有 <span class="highlight-text" onclick="handleHighlightClick('gqa')">32 个 heads，K/V 只有 8 个</span>，这是 <strong style="color:var(--accent)">GQA（Grouped Query Attention）</strong> 的体现：每 4 个 Q head 共享一组 K/V。</p>
+      <p>scores 最后两维均为 12，对应 <span class="highlight-text purple" onclick="handleHighlightClick('causal')">query × key 的注意力矩阵</span>，配合 causal mask 使每个 token 只能看到自身及之前的位置。</p>
+    </div>
+  </div>`;
+}
+
+function renderHeatmapCard() {
+  return `
+  <div class="card-header">
+    <span class="card-type-badge badge-heatmap">Heatmap</span>
+    <span class="card-title">Attention Visualization</span>
+    <div class="card-actions">
+      <button class="card-btn" onclick="showToast('热力图已连接到 Markdown 卡片')">🔗</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="heatmap-tabs">
+      <button class="htab active" onclick="switchHeatmap('prefill',this)">Prefill 12×12</button>
+      <button class="htab" onclick="switchHeatmap('decode',this)">Decode 1×13</button>
+      <button class="htab" onclick="switchHeatmap('layer35',this)">Layer 35</button>
+    </div>
+    <div class="heatmap-canvas-wrap">
+      <canvas id="heatmap-canvas" class="heatmap" width="300" height="300"></canvas>
+    </div>
+    <div class="heatmap-legend">
+      <span class="legend-label">0</span>
+      <div class="legend-bar"></div>
+      <span class="legend-label">max</span>
+    </div>
+    <div class="heatmap-info" id="heatmap-info">
+      <span>Layer 0 · Head 0 · Prefill</span> — 可见 causal mask（上三角为 0）。
+      浅层 attention 较分散，深层更集中于语义 token。
+    </div>
+  </div>`;
+}
+
+function renderTraceCard() {
+  return `
+  <div class="card-header">
+    <span class="card-type-badge badge-trace">Trace</span>
+    <span class="card-title">Request Timeline · INFERENCE_TRACE</span>
+    <div class="card-actions">
+      <button class="card-btn" onclick="showToast('Trace 已从 Flight Recorder 导入')">📋</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="trace-timeline">
+      <div class="trace-phase" onclick="selectPhase('tokenize',this)">
+        <div class="phase-bar phase-tokenize">tokenize</div>
+        <div class="phase-info">tokens: <span>12</span> · time: <span>0.8ms</span></div>
+      </div>
+      <div class="trace-phase active" onclick="selectPhase('prefill',this)">
+        <div class="phase-bar phase-prefill">prefill</div>
+        <div class="phase-info">seq: <span>12</span> · kv_alloc: <span>12 blocks</span> · time: <span>18.4ms</span></div>
+      </div>
+      <div class="trace-phase" onclick="selectPhase('decode1',this)">
+        <div class="phase-bar phase-decode" style="width:30px">d1</div>
+        <div class="phase-info">step: <span>1</span> · new_token: <span>1</span> · time: <span>4.2ms</span></div>
+      </div>
+      <div class="trace-phase" onclick="selectPhase('decode2',this)">
+        <div class="phase-bar phase-decode" style="width:30px">d2</div>
+        <div class="phase-info">step: <span>2</span> · kv_len: <span>13</span> · time: <span>4.3ms</span></div>
+      </div>
+      <div class="trace-phase" onclick="selectPhase('decode3',this)">
+        <div class="phase-bar phase-decode" style="width:30px">d3</div>
+        <div class="phase-info">step: <span>3</span> · kv_len: <span>14</span> · time: <span>4.4ms</span></div>
+      </div>
+    </div>
+    <div class="trace-axis">
+      <span>0ms</span><span>5ms</span><span>10ms</span><span>15ms</span><span>20ms</span><span>25ms</span><span>30ms+</span>
+    </div>
+    <div id="phase-detail" style="margin-top:8px;padding:8px;background:var(--surface2);border-radius:6px;font-size:11px;color:var(--text2);display:none;"></div>
+  </div>`;
+}
+
+function renderQuizCard() {
+  return `
+  <div class="card-header">
+    <span class="card-type-badge badge-quiz">Quiz</span>
+    <span class="card-title">Checkpoint · Shape 预测</span>
+  </div>
+  <div class="card-body">
+    <div class="quiz-question">如果 prompt_len 从 12 变成 20，以下哪些张量的 shape 会发生变化？</div>
+    <div class="quiz-options" id="quiz-opts">
+      <div class="quiz-option" onclick="selectQuiz(this,'A')">
+        <div class="option-key">A</div>Q: [1, 32, 12, 128]
+      </div>
+      <div class="quiz-option" onclick="selectQuiz(this,'B')">
+        <div class="option-key">B</div>K: [1, 8, 12, 128]
+      </div>
+      <div class="quiz-option" onclick="selectQuiz(this,'C')">
+        <div class="option-key">C</div>scores: [1, 32, 12, 12]
+      </div>
+      <div class="quiz-option" onclick="selectQuiz(this,'D')">
+        <div class="option-key">D</div>head_dim: 128
+      </div>
+    </div>
+    <div id="quiz-feedback" class="quiz-feedback"></div>
+    <div id="quiz-checkpoint" class="quiz-checkpoint">
+      <span>✓</span> Checkpoint 通过！解锁 Mission A2
+    </div>
+  </div>`;
+}
+
+function renderChatCard(anchor, question) {
+  const responses = getChatResponse(anchor, question);
+  return `
+  <div class="card-header">
+    <span class="card-type-badge badge-chat">Coach</span>
+    <span class="card-title">对话 · ${anchor.slice(0,20)}${anchor.length>20?'…':''}</span>
+    <div class="card-actions">
+      <button class="card-btn" onclick="showToast('已保存到 Flight Recorder')">📋</button>
+      <button class="card-btn" onclick="this.closest('.card').remove();updateConnections()">✕</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="chat-anchor">
+      <span class="anchor-icon">🔗</span>
+      引用：<strong>${anchor}</strong>
+    </div>
+    <div class="chat-messages" id="chat-msgs-${Date.now()}">
+      <div class="msg msg-user">
+        <div class="msg-avatar">U</div>
+        <div class="msg-bubble">${question}</div>
+      </div>
+      <div class="msg msg-coach">
+        <div class="msg-avatar">🤖</div>
+        <div class="msg-bubble">
+          ${responses.main}
+          <div class="msg-evidence"><span>依据</span>：${responses.evidence}</div>
+        </div>
+      </div>
+      ${responses.followup ? `<div class="msg msg-coach">
+        <div class="msg-avatar">🤖</div>
+        <div class="msg-bubble" style="background:rgba(188,140,255,0.08);border-left:2px solid var(--purple)">
+          💭 <em>${responses.followup}</em>
+        </div>
+      </div>` : ''}
+    </div>
+    <div class="chat-input-wrap">
+      <input class="chat-input" placeholder="继续追问..." onkeydown="if(event.key==='Enter')sendChatMsg(this)" />
+      <button class="chat-send" onclick="sendChatMsg(this.previousElementSibling)">↑</button>
+    </div>
+  </div>`;
+}
+
+// ============================================================
+// CHAT RESPONSES
+// ============================================================
+function getChatResponse(anchor, question) {
+  const a = anchor.toLowerCase();
+  const q = question.toLowerCase();
+
+  if (a.includes('k') && (a.includes('8') || a.includes('head'))) {
+    return {
+      main: `这里体现的是 <strong style="color:var(--accent)">GQA（Grouped Query Attention）</strong>。<br><br>
+        模型有 32 个 Query heads，但 K/V 只有 8 个 heads。每 4 个 Q head 共享同一组 K/V，大幅减少 KV Cache 的显存占用（约 4×）。<br><br>
+        在 Qwen3-8B 中：<code>num_attention_heads=32</code>，<code>num_key_value_heads=8</code>。`,
+      evidence: `Markdown Card · shape-block · K = [1, 8, 12, 128]`,
+      followup: `如果 KV heads 从 8 变成 32（MHA），KV Cache 的显存会变化多少倍？你能预测一下吗？`
+    };
+  }
+  if (a.includes('scores') || a.includes('12') || a.includes('causal')) {
+    return {
+      main: `scores 的 shape 是 <code>[1, 32, 12, 12]</code>，最后两维都是 12。<br><br>
+        第一个 12 = query token 数量（每个 query 都要算分）<br>
+        第二个 12 = key token 数量（对所有历史 token 打分）<br><br>
+        配合 <strong style="color:var(--purple)">causal mask</strong>，上三角位置被置为 -∞（softmax 后趋近 0），确保 token 不能"偷看"未来。`,
+      evidence: `Heatmap Card · Layer 0 · 上三角区域`,
+      followup: `在热力图中，第 6 行（"注"字）的 attention 分布和第 1 行有什么不同？为什么？`
+    };
+  }
+  if (a.includes('gqa') || a.includes('32') || q.includes('gqa')) {
+    return {
+      main: `GQA 是 MHA（Multi-Head Attention）的变体。<br><br>
+        <strong>MHA</strong>：Q/K/V heads 数量相同，KV Cache 大<br>
+        <strong>MQA</strong>：K/V 只有 1 个 head，极省显存但质量下降<br>
+        <strong>GQA</strong>：K/V 有 G 个 groups，平衡质量与显存<br><br>
+        Qwen3-8B 选择 G=8，每组 4 个 Q heads 共享 K/V。`,
+      evidence: `Markdown Card · "每 4 个 Q head 共享一组 K/V"`,
+      followup: `在 decode 阶段，每生成一个 token，K/V Cache 的 seq 维度会如何变化？`
+    };
+  }
+  if (a.includes('causal') || a.includes('mask')) {
+    return {
+      main: `Causal mask 保证了自回归生成的正确性。<br><br>
+        在 prefill 阶段，位置 i 的 token 只能 attend 到位置 ≤ i 的 token。<br>
+        实现上：将上三角位置的 score 加上 <code>-inf</code>，softmax 后这些位置趋近 0。<br><br>
+        在热力图中，你会看到<strong style="color:var(--orange)">上三角区域全部为深色（接近 0）</strong>。`,
+      evidence: `Heatmap Card · Layer 0 · causal mask 上三角`,
+      followup: `在 decode 阶段，新生成的 token 可以 attend 到所有历史 token 吗？为什么？`
+    };
+  }
+  return {
+    main: `关于 <strong>${anchor}</strong>：<br><br>
+      这是 Transformer Attention 机制中的核心概念。在 prefill 阶段，所有输入 token 并行计算注意力，而 decode 阶段每次只生成一个新 token，但需要 attend 到所有历史 KV Cache。<br><br>
+      你可以对照 Heatmap 卡片和 Trace 卡片，观察 prefill 和 decode 的差异。`,
+    evidence: `Markdown Card · Prefill Attention Shape`,
+    followup: `你对这个概念有什么具体疑问？可以选中 Markdown 中的具体内容再提问。`
+  };
+}
+
+// ============================================================
+// TEXT SELECTION
+// ============================================================
+function onTextSelect(e, cardId) {
+  const sel = window.getSelection();
+  if (!sel || sel.toString().trim().length < 2) return;
+  selectedText = sel.toString().trim();
+  selectedCardId = cardId;
+  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  showContextMenu(rect.left + rect.width/2, rect.top - 8);
+  addRecorderStep('select', `选中文本：「${selectedText.slice(0,30)}${selectedText.length>30?'…':''}」`, cardId);
+}
+
+function showContextMenu(x, y) {
+  const menu = document.getElementById('context-menu');
+  menu.style.left = Math.min(x, window.innerWidth - 200) + 'px';
+  menu.style.top = Math.max(y - 130, 60) + 'px';
+  menu.classList.add('show');
+}
+
+document.addEventListener('mousedown', (e) => {
+  if (!e.target.closest('#context-menu')) {
+    document.getElementById('context-menu').classList.remove('show');
+  }
+});
+
+function askCoach() {
+  document.getElementById('context-menu').classList.remove('show');
+  if (!selectedText) return;
+  const question = `为什么 ${selectedText.slice(0,40)} 是这样的？`;
+  spawnChatCard(selectedText, question, selectedCardId);
+  addRecorderStep('ask_coach', `Ask Coach：「${selectedText.slice(0,25)}…」`, selectedCardId);
+}
+
+function explainThis() {
+  document.getElementById('context-menu').classList.remove('show');
+  if (!selectedText) return;
+  spawnChatCard(selectedText, `请解释这段内容：${selectedText.slice(0,60)}`, selectedCardId);
+    addRecorderStep('explain', `解释选中内容：「${selectedText.slice(0,25)}…」`, selectedCardId);
+  }
+
+  function quizMe() {
+    document.getElementById('context-menu').classList.remove('show');
+    if (!selectedText) return;
+    const id = createCard(
+      'quiz',
+      getSpawnX(),
+      getSpawnY(),
+      renderGeneratedQuizCard(selectedText)
+    );
+    addConnection(selectedCardId, id, 'references');
+    updateConnections();
+    addRecorderStep('quiz_generated', `基于选中内容生成 Quiz：「${selectedText.slice(0,25)}…」`, selectedCardId);
+    showToast('已根据选中内容生成一个 Quiz Card');
+  }
+
+  function highlightSelection() {
+    document.getElementById('context-menu').classList.remove('show');
+    if (!selectedText) return;
+    showToast('已添加高亮标注：' + selectedText.slice(0, 24));
+    addRecorderStep('highlight', `高亮：「${selectedText.slice(0,25)}…」`, selectedCardId);
+  }
+
+  function createNoteFromSel() {
+    document.getElementById('context-menu').classList.remove('show');
+    if (!selectedText) return;
+    const noteHtml = renderNoteCard(`关于「${selectedText}」的笔记：\n\n`);
+    const id = createCard('note', getSpawnX(), getSpawnY(), noteHtml);
+    addConnection(selectedCardId, id, 'references');
+    updateConnections();
+    addRecorderStep('note', `从选中内容创建笔记：「${selectedText.slice(0,25)}…」`, selectedCardId);
+    showToast('已创建 Note Card');
+  }
+
+  function selectShapeRow(key) {
+    document.querySelectorAll('.shape-row').forEach(row => row.classList.remove('selected'));
+    const row = document.getElementById('row-' + key);
+    if (!row) return;
+
+    row.classList.add('selected');
+
+    const map = {
+      Q: 'Q = [1, 32, 12, 128]',
+      K: 'K = [1, 8, 12, 128]',
+      V: 'V = [1, 8, 12, 128]',
+      S: 'scores = [1, 32, 12, 12]'
+    };
+
+    selectedText = map[key] || key;
+    selectedCardId = 'card-102';
+
+    const rect = row.getBoundingClientRect();
+    showContextMenu(rect.left + rect.width / 2, rect.top - 6);
+
+    addRecorderStep('select_shape', `选择 Shape：${selectedText}`, selectedCardId);
+  }
+
+  function handleHighlightClick(type) {
+    if (type === 'gqa') {
+      selectedText = '32 个 heads，K/V 只有 8 个，这是 GQA 的体现';
+    } else if (type === 'causal') {
+      selectedText = 'query × key 的注意力矩阵，配合 causal mask';
+    } else {
+      selectedText = '选中概念';
+    }
+
+    selectedCardId = 'card-102';
+
+    spawnChatCard(
+      selectedText,
+      type === 'gqa'
+        ? 'GQA 为什么能减少 KV Cache 显存？'
+        : 'Causal mask 在热力图里怎么看？',
+      selectedCardId
+    );
+
+    addRecorderStep('concept_click', `点击概念：${type}`, selectedCardId);
+  }
+
+  function spawnChatCard(anchor, question, sourceCardId) {
+    const x = getSpawnX();
+    const y = getSpawnY();
+
+    const chatId = createCard(
+      'chat',
+      x,
+      y,
+      renderChatCard(anchor, question)
+    );
+
+    if (sourceCardId) {
+      addConnection(sourceCardId, chatId, 'explains');
+      updateConnections();
+
+      const source = document.getElementById(sourceCardId);
+      const target = document.getElementById(chatId);
+      if (source) source.classList.add('linked');
+      if (target) target.classList.add('linked');
+    }
+
+    addRecorderStep('chat_created', `生成 Coach Thread：${question.slice(0,35)}…`, chatId);
+    showToast('Coach Thread 已生成，并与原始内容建立引用关系');
+
+    return chatId;
+  }
+
+  function sendChatMsg(input) {
+    const val = input.value.trim();
+    if (!val) return;
+
+    const messages = input.closest('.card-body').querySelector('.chat-messages');
+
+    const userMsg = document.createElement('div');
+    userMsg.className = 'msg msg-user';
+    userMsg.innerHTML = `
+      <div class="msg-avatar">U</div>
+      <div class="msg-bubble">${escapeHtml(val)}</div>
+    `;
+    messages.appendChild(userMsg);
+
+    input.value = '';
+
+    const typing = document.createElement('div');
+    typing.className = 'msg msg-coach';
+    typing.innerHTML = `
+      <div class="msg-avatar">🤖</div>
+      <div class="msg-bubble">
+        <div class="typing-indicator">
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+        </div>
+      </div>
+    `;
+    messages.appendChild(typing);
+    messages.scrollTop = messages.scrollHeight;
+
+    setTimeout(() => {
+      const response = getFollowupResponse(val);
+      typing.innerHTML = `
+        <div class="msg-avatar">🤖</div>
+        <div class="msg-bubble">
+          ${response}
+          <div class="msg-evidence"><span>依据</span>：当前 Mission · Coach Thread · 关联卡片上下文</div>
+        </div>
+      `;
+      messages.scrollTop = messages.scrollHeight;
+      addRecorderStep('followup_question', `继续追问：${val.slice(0,35)}…`, null);
+    }, 850);
+  }
+
+  function getFollowupResponse(question) {
+    const q = question.toLowerCase();
+
+    if (q.includes('cache') || q.includes('显存') || q.includes('kv')) {
+      return `
+        KV Cache 的显存主要随三项增长：<br><br>
+        <code>batch_size × kv_heads × seq_len × head_dim</code><br><br>
+        在这里，K/V heads 是 8，而不是 32，所以 KV Cache 大约减少到 MHA 的 <strong style="color:var(--green)">1/4</strong>。
+        这也是 GQA 在推理阶段特别重要的原因。
+      `;
+    }
+
+    if (q.includes('decode') || q.includes('prefill')) {
+      return `
+        Prefill 和 Decode 的核心区别是：<br><br>
+        <strong style="color:var(--accent)">Prefill</strong>：一次性处理整个 prompt，所以 q_seq = k_seq = prompt_len。<br>
+        <strong style="color:var(--purple)">Decode</strong>：每次只处理一个新 token，所以 q_seq = 1，但 k_seq 会随着历史 KV Cache 增长。<br><br>
+        因此 decode 阶段的 attention shape 通常像：<code>[1, heads, 1, past_len]</code>。
+      `;
+    }
+
+    if (q.includes('mask') || q.includes('causal') || q.includes('上三角')) {
+      return `
+        在 prefill 热力图中，causal mask 会让上三角区域变成接近 0。<br><br>
+        直观理解：第 i 个 token 不能看第 i+1、i+2 等未来 token。
+        所以 attention 矩阵只保留下三角和对角线。
+      `;
+    }
+
+    if (q.includes('shape') || q.includes('维度')) {
+      return `
+        读 shape 时建议始终按这个顺序拆：<br><br>
+        <code>[batch, heads, seq_len, head_dim]</code><br><br>
+        对 scores 来说是：<br>
+        <code>[batch, heads, query_seq, key_seq]</code><br><br>
+        先问“这是 Q/K/V 还是 scores”，再判断最后两维的含义。
+      `;
+    }
+
+    return `
+      我建议你先把这个问题锚定到当前 Mission 的三个对象：<br><br>
+      1. Markdown 里的 shape 定义；<br>
+      2. Heatmap 中的 attention 分布；<br>
+      3. Trace 里的 prefill / decode 阶段。<br><br>
+      如果你愿意，可以选中某一行 shape 或热力图区域继续问，我会基于那个局部解释。
+    `;
+  }
+
+  // ============================================================
+  // GENERATED CARDS
+  // ============================================================
+
+  function renderGeneratedQuizCard(anchor) {
+    return `
+      <div class="card-header">
+        <span class="card-type-badge badge-quiz">Quiz</span>
+        <span class="card-title">基于选中内容的小测</span>
+        <div class="card-actions">
+          <button class="card-btn" onclick="this.closest('.card').remove();updateConnections()">✕</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="quiz-question">
+          关于「${escapeHtml(anchor.slice(0, 60))}」，下面哪种说法更准确？
+        </div>
+        <div class="quiz-options">
+          <div class="quiz-option" onclick="selectGeneratedQuiz(this,true)">
+            <div class="option-key">A</div>
+            它应该结合当前 Mission、Shape 和阶段来解释
+          </div>
+          <div class="quiz-option" onclick="selectGeneratedQuiz(this,false)">
+            <div class="option-key">B</div>
+            它只是一个静态文本，不需要上下文
+          </div>
+          <div class="quiz-option" onclick="selectGeneratedQuiz(this,false)">
+            <div class="option-key">C</div>
+            它只能通过背诵定义来理解
+          </div>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+    `;
+  }
+
+  function renderNoteCard(text = '') {
+    return `
+      <div class="card-header">
+        <span class="card-type-badge badge-note">Note</span>
+        <span class="card-title">我的笔记</span>
+        <div class="card-actions">
+          <button class="card-btn" onclick="this.closest('.card').remove();updateConnections()">✕</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <textarea class="note-textarea" placeholder="写下你的理解...">${escapeHtml(text)}</textarea>
+      </div>
+    `;
+  }
+
+  function addNoteCard() {
+    const id = createCard('note', getSpawnX(), getSpawnY(), renderNoteCard());
+    addRecorderStep('note_created', '创建空白 Note Card', id);
+    showToast('已创建空白 Note Card');
+  }
+
+  // ============================================================
+  // HEATMAP
+  // ============================================================
+
+  let heatmapMode = 'prefill';
+
+  function drawHeatmap(mode = 'prefill') {
+    const canvasEl = document.getElementById('heatmap-canvas');
+    if (!canvasEl) return;
+
+    const ctx = canvasEl.getContext('2d');
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#0f1117';
+    ctx.fillRect(0, 0, w, h);
+
+    const tokens = ['[SYS]', '解', '释', '一', '下', '注', '意', '力', '机', '制', '[AST]', '\\n'];
+    const colors = [
+      '#0f1117', '#1a1f35', '#1e3a5f', '#1565c0',
+      '#0288d1', '#00bcd4', '#26c6da', '#f39c12', '#e74c3c'
+    ];
+
+    if (mode === 'decode') {
+      drawDecodeHeatmap(ctx, w, h);
+      return;
+    }
+
+    const n = 12;
+    const marginLeft = 42;
+    const marginTop = 28;
+    const gridSize = Math.min(w - marginLeft - 12, h - marginTop - 36);
+    const cell = gridSize / n;
+
+    ctx.font = '10px -apple-system, BlinkMacSystemFont, Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        let v = 0;
+        if (j <= i) {
+          if (mode === 'layer35') {
+            v = Math.exp(-Math.abs(i - j) / 2.2) * (0.35 + 0.65 * seededRand(i, j));
+            if (j === 5 || j === 7) v += 0.4;
+          } else {
+            v = (0.25 + 0.75 * seededRand(i, j)) / (i + 1);
+            if (j === i) v += 0.16;
+          }
+          v = Math.min(1, v);
+        }
+
+        const colorIndex = Math.min(colors.length - 1, Math.floor(v * (colors.length - 1)));
+        ctx.fillStyle = colors[colorIndex];
+        ctx.fillRect(marginLeft + j * cell, marginTop + i * cell, cell - 1, cell - 1);
+      }
+    }
+
+    // labels
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '9px -apple-system, BlinkMacSystemFont, Segoe UI';
+
+    for (let i = 0; i < n; i++) {
+      ctx.fillText(tokens[i], marginLeft + i * cell + cell / 2, marginTop - 10);
+      ctx.fillText(tokens[i], marginLeft - 18, marginTop + i * cell + cell / 2);
+    }
+
+    // title
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, Segoe UI';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      mode === 'layer35' ? 'Layer 35 · Semantic Focus' : 'Layer 0 · Prefill · Causal Mask',
+      10,
+      16
+    );
+
+    canvasEl.onclick = function(e) {
+      const rect = canvasEl.getBoundingClientRect();
+      const px = (e.clientX - rect.left) * (canvasEl.width / rect.width);
+      const py = (e.clientY - rect.top) * (canvasEl.height / rect.height);
+      const col = Math.floor((px - marginLeft) / cell);
+      const row = Math.floor((py - marginTop) / cell);
+
+      if (row >= 0 && row < n && col >= 0 && col < n) {
+        selectedText = `Attention heatmap cell: query token ${row} attends to key token ${col}`;
+        selectedCardId = findCardIdByType('heatmap');
+        spawnChatCard(
+          selectedText,
+          col > row
+            ? '为什么这个上三角位置的 attention 接近 0？'
+            : `第 ${row} 行第 ${col} 列的 attention 表示什么？`,
+          selectedCardId
+        );
+        addRecorderStep('heatmap_click', `点击热力图 cell：q${row} → k${col}`, selectedCardId);
+      }
+    };
+  }
+
+  function drawDecodeHeatmap(ctx, w, h) {
+    const tokens = ['[SYS]', '解', '释', '一', '下', '注', '意', '力', '机', '制', '[AST]', '\\n', '[NEW]'];
+    const vals = [0.02, 0.03, 0.05, 0.04, 0.06, 0.18, 0.12, 0.15, 0.08, 0.07, 0.09, 0.06, 0.05];
+    const colors = ['#0f1117', '#1a1f35', '#1e3a5f', '#1565c0', '#0288d1', '#00bcd4', '#26c6da', '#f39c12', '#e74c3c'];
+    const marginLeft = 36;
+    const marginTop = 70;
+    const n = vals.length;
+    const cell = (w - marginLeft - 14) / n;
+
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, Segoe UI';
+    ctx.textAlign = 'left';
+    ctx.fillText('Decode Step 1 · q_seq = 1 · k_seq = 13', 10, 20);
+
+    for (let j = 0; j < n; j++) {
+      const v = vals[j] / 0.2;
+      const colorIndex = Math.min(colors.length - 1, Math.floor(v * (colors.length - 1)));
+      ctx.fillStyle = colors[colorIndex];
+      ctx.fillRect(marginLeft + j * cell, marginTop, cell - 1, 48);
+    }
+
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '9px -apple-system, BlinkMacSystemFont, Segoe UI';
+    ctx.textAlign = 'center';
+    for (let j = 0; j < n; j++) {
+      ctx.save();
+      ctx.translate(marginLeft + j * cell + cell / 2, marginTop + 64);
+      ctx.rotate(-0.55);
+      ctx.fillText(tokens[j], 0, 0);
+      ctx.restore();
+    }
+
+    ctx.textAlign = 'right';
+    ctx.fillText('new q', marginLeft - 8, marginTop + 24);
+  }
+
+  function seededRand(i, j) {
+    const x = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function switchHeatmap(mode, btn) {
+    heatmapMode = mode;
+    document.querySelectorAll('.htab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    drawHeatmap(mode);
+
+    const info = document.getElementById('heatmap-info');
+    if (!info) return;
+
+    if (mode === 'prefill') {
+      info.innerHTML = `<span>Layer 0 · Head 0 · Prefill</span> — 可见 causal mask（上三角为 0）。浅层 attention 较分散。`;
+    } else if (mode === 'decode') {
+      info.innerHTML = `<span>Decode Step 1</span> — q_seq = 1，但 key/value 来自全部历史 KV Cache，k_seq = 13。`;
+    } else {
+      info.innerHTML = `<span>Layer 35 · Head 0</span> — 深层 attention 更集中于语义相关 token，例如“注/力”。`;
+    }
+
+    addRecorderStep('heatmap_switch', `切换 Heatmap：${mode}`, findCardIdByType('heatmap'));
+  }
+
+  // ============================================================
+  // TRACE
+  // ============================================================
+
+  function selectPhase(phase, el) {
+    document.querySelectorAll('.trace-phase').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+
+    const detail = document.getElementById('phase-detail');
+    if (!detail) return;
+
+    const map = {
+      tokenize: 'Tokenizer 将用户文本和 chat template 合并为 12 个 token。这里解释了为什么 prompt_len 不是 7。',
+      prefill: 'Prefill 一次性处理 12 个 prompt token，attention scores 为 [1, 32, 12, 12]。',
+      decode1: 'Decode 第一步只处理 1 个新 query，但会读取历史 12 个 KV token，因此 k_seq = 13。',
+      decode2: 'Decode 第二步继续增长 KV Cache，历史长度变为 13。',
+      decode3: 'Decode 第三步中 KV Cache 继续增长，TPOT 主要受 KV 读取和 batch 调度影响。'
+    };
+
+    detail.style.display = 'block';
+    detail.innerHTML = map[phase] || '';
+
+    selectedText = `Trace phase: ${phase}`;
+    selectedCardId = findCardIdByType('trace');
+
+    addRecorderStep('trace_phase', `查看 Trace phase：${phase}`, selectedCardId);
+  }
+
+  // ============================================================
+  // QUIZ
+  // ============================================================
+
+  let selectedQuizOptions = new Set();
+
+  function selectQuiz(el, key) {
+    if (el.classList.contains('disabled')) return;
+
+    if (selectedQuizOptions.has(key)) {
+      selectedQuizOptions.delete(key);
+      el.classList.remove('selected');
+    } else {
+      selectedQuizOptions.add(key);
+      el.classList.add('selected');
+    }
+
+    if (selectedQuizOptions.size >= 1) {
+      setTimeout(checkQuiz, 250);
+    }
+  }
+
+  function checkQuiz() {
+    const correct = new Set(['A', 'B', 'C']);
+    const selected = selectedQuizOptions;
+
+    const isCorrect =
+      selected.size === correct.size &&
+      [...selected].every(x => correct.has(x));
+
+    if (selected.size < 3) return;
+
+    document.querySelectorAll('#quiz-opts .quiz-option').forEach((opt, idx) => {
+      const key = ['A', 'B', 'C', 'D'][idx];
+      opt.classList.add('disabled');
+
+      if (correct.has(key)) {
+        opt.classList.add('correct');
+      } else if (selected.has(key)) {
+        opt.classList.add('wrong');
+      }
+    });
+
+    const feedback = document.getElementById('quiz-feedback');
+    const checkpoint = document.getElementById('quiz-checkpoint');
+
+    if (isCorrect) {
+      feedback.className = 'quiz-feedback correct show';
+      feedback.innerHTML = '正确。prompt_len 从 12 到 20，会影响 Q/K/V 的 seq 维度，也会使 scores 从 12×12 变成 20×20。head_dim 不变。';
+      checkpoint.className = 'quiz-checkpoint pass show';
+      updateMissionProgress();
+      addRecorderStep('checkpoint_pass', 'Checkpoint 通过：Shape 预测', findCardIdByType('quiz'));
+    } else {
+      feedback.className = 'quiz-feedback wrong show';
+      feedback.innerHTML = '还差一点。注意：Q/K/V 的 seq 维度都会跟 prompt_len 变化；scores 的 query_seq 和 key_seq 也都会变化。';
+      addRecorderStep('checkpoint_partial', 'Checkpoint 部分通过：Shape 预测', findCardIdByType('quiz'));
+    }
+  }
+
+  function selectGeneratedQuiz(el, correct) {
+    const parent = el.closest('.card-body');
+    parent.querySelectorAll('.quiz-option').forEach(o => {
+      o.classList.add('disabled');
+      o.classList.remove('selected');
+    });
+
+    el.classList.add(correct ? 'correct' : 'wrong');
+
+    const feedback = parent.querySelector('.quiz-feedback');
+    feedback.className = 'quiz-feedback show ' + (correct ? 'correct' : 'wrong');
+    feedback.innerHTML = correct
+      ? '正确。Mission Studio 的核心是把局部内容放回任务、证据和过程上下文中理解。'
+      : '不完全准确。这里的关键不是背诵，而是结合当前 Mission 的上下文解释。';
+
+    addRecorderStep('generated_quiz_answer', correct ? '生成 Quiz 回答正确' : '生成 Quiz 回答错误', null);
+  }
+
+  function updateMissionProgress() {
+    const criteria = document.querySelectorAll('.mission-criteria .criterion-icon');
+    criteria.forEach((c, idx) => {
+      if (idx <= 3) {
+        c.textContent = '✓';
+        c.classList.add('done');
+      }
+    });
+
+    const badge = document.querySelector('.progress-badge span');
+    if (badge) badge.textContent = '4 / 4 完成';
+
+    showToast('🎉 Mission A1 完成！你已经通过 Checkpoint');
+  }
+
+  // ============================================================
+  // CANVAS DRAG / ZOOM
+  // ============================================================
+
+  function applyTransform() {
+    canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    document.getElementById('zoom-label').textContent = Math.round(scale * 100) + '%';
+    updateConnections();
+    updateMinimap();
+  }
+
+  canvasWrap.addEventListener('mousedown', e => {
+    if (e.target.closest('.card') || e.target.closest('#context-menu')) return;
+    isPanning = true;
+    canvasWrap.classList.add('grabbing');
+    panStartX = e.clientX - panX;
+    panStartY = e.clientY - panY;
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!isPanning) return;
+    panX = e.clientX - panStartX;
+    panY = e.clientY - panStartY;
+    applyTransform();
+  });
+
+  window.addEventListener('mouseup', () => {
+    isPanning = false;
+    canvasWrap.classList.remove('grabbing');
+  });
+
+  canvasWrap.addEventListener('wheel', e => {
+    e.preventDefault();
+
+    const delta = e.deltaY > 0 ? -0.08 : 0.08;
+    const oldScale = scale;
+    scale = Math.min(1.8, Math.max(0.35, scale + delta));
+
+    const rect = canvasWrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    panX = mx - (mx - panX) * (scale / oldScale);
+    panY = my - (my - panY) * (scale / oldScale);
+
+    applyTransform();
+  }, { passive: false });
+
+  function zoomIn() {
+    scale = Math.min(1.8, scale + 0.1);
+    applyTransform();
+  }
+
+  function zoomOut() {
+    scale = Math.max(0.35, scale - 0.1);
+    applyTransform();
+  }
+
+  function zoomReset() {
+    scale = 1;
+    panX = 0;
+    panY = 0;
+    applyTransform();
+  }
+
+  function makeDraggable(el) {
+    const header = el.querySelector('.card-header');
+    if (!header) return;
+
+    let dragging = false;
+    let startX, startY, origX, origY;
+
+    header.addEventListener('mousedown', e => {
+      e.stopPropagation();
+      dragging = true;
+      el.style.zIndex = 20;
+
+      startX = e.clientX;
+      startY = e.clientY;
+      origX = parseFloat(el.style.left);
+      origY = parseFloat(el.style.top);
+
+      document.querySelectorAll('.card').forEach(c => {
+        if (c !== el) c.style.zIndex = 10;
+      });
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+
+      const dx = (e.clientX - startX) / scale;
+      const dy = (e.clientY - startY) / scale;
+
+      el.style.left = origX + dx + 'px';
+      el.style.top = origY + dy + 'px';
+
+      if (cards[el.id]) {
+        cards[el.id].x = origX + dx;
+        cards[el.id].y = origY + dy;
+      }
+
+      updateConnections();
+      updateMinimap();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (dragging) {
+        addRecorderStep('move_card', `移动卡片：${el.id}`, el.id);
+      }
+      dragging = false;
+    });
+  }
+
+  // ============================================================
+  // CONNECTIONS
+  // ============================================================
+
+  function addConnection(source, target, type = 'references') {
+    if (!source || !target || source === target) return;
+    connections.push({
+      id: 'conn-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+      source,
+      target,
+      type
+    });
+    updateConnections();
+  }
+
+  function updateConnections() {
+    svg.innerHTML = `
+      <defs>
+        <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="#58a6ff"></path>
+        </marker>
+        <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="#bc8cff"></path>
+        </marker>
+        <marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="#d29922"></path>
+        </marker>
+      </defs>
+    `;
+
+    connections.forEach(conn => {
+      const s = document.getElementById(conn.source);
+      const t = document.getElementById(conn.target);
+      if (!s || !t) return;
+
+      const sx = parseFloat(s.style.left) + s.offsetWidth;
+      const sy = parseFloat(s.style.top) + s.offsetHeight / 2;
+      const tx = parseFloat(t.style.left);
+      const ty = parseFloat(t.style.top) + t.offsetHeight / 2;
+
+      const dx = Math.max(80, Math.abs(tx - sx) / 2);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`);
+      path.setAttribute('class', `connection-line conn-${conn.type === 'explains' ? 'explains' : conn.type === 'derived' ? 'derived' : 'references'}`);
+
+      const marker = conn.type === 'explains' ? 'arrow-blue' : conn.type === 'derived' ? 'arrow-orange' : 'arrow-purple';
+      path.setAttribute('marker-end', `url(#${marker})`);
+
+      svg.appendChild(path);
+
+      // label
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', (sx + tx) / 2);
+      label.setAttribute('y', (sy + ty) / 2 - 8);
+      label.setAttribute('fill', conn.type === 'explains' ? '#58a6ff' : conn.type === 'derived' ? '#d29922' : '#bc8cff');
+      label.setAttribute('font-size', '10');
+      label.setAttribute('text-anchor', 'middle');
+      label.textContent = conn.type;
+      svg.appendChild(label);
+    });
+  }
+
+  // ============================================================
+  // RECORDER
+  // ============================================================
+
+  function addRecorderStep(type, detail, cardId) {
+    const step = {
+      id: recorderSteps.length + 1,
+      type,
+      detail,
+      cardId,
+      time: new Date().toLocaleTimeString('zh-CN', { hour12: false })
+    };
+    recorderSteps.unshift(step);
+    renderRecorder();
+  }
+
+  function renderRecorder() {
+    const wrap = document.getElementById('recorder-steps');
+    if (!wrap) return;
+
+    wrap.innerHTML = recorderSteps.map(step => `
+      <div class="recorder-step">
+        <div class="step-num ${step.type.includes('pass') ? 'done' : ''}">${step.id}</div>
+        <div class="step-content">
+          <div class="step-action">${actionLabel(step.type)}</div>
+          <div class="step-detail">${escapeHtml(step.detail)}</div>
+          <div class="step-time">${step.time}${step.cardId ? ` · ${step.cardId}` : ''}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function actionLabel(type) {
+    const map = {
+      select: '选择文本',
+      select_shape: '选择 Shape',
+      ask_coach: '询问 Coach',
+      explain: '请求解释',
+      chat_created: '生成对话卡片',
+      followup_question: '继续追问',
+      highlight: '高亮标注',
+      note: '创建笔记',
+      note_created: '创建笔记',
+      quiz_generated: '生成 Quiz',
+      checkpoint_pass: 'Checkpoint 通过',
+      checkpoint_partial: 'Checkpoint 部分通过',
+      heatmap_switch: '切换可视化',
+      heatmap_click: '点击热力图',
+      trace_phase: '查看 Trace',
+      move_card: '移动卡片',
+      concept_click: '点击概念',
+      generated_quiz_answer: '回答生成 Quiz'
+    };
+    return map[type] || type;
+  }
+
+  function toggleRecorder() {
+    recorderOpen = !recorderOpen;
+    document.getElementById('recorder-panel').classList.toggle('open', recorderOpen);
+  }
+
+  // ============================================================
+  // FOCUS MODE / LAYERS
+  // ============================================================
+
+  function toggleFocus() {
+    if (focusMode) {
+      exitFocus();
+      return;
+    }
+
+    focusMode = true;
+    document.getElementById('focus-overlay').classList.add('show');
+
+    const activeCards = [
+      findCardIdByType('markdown'),
+      findCardIdByType('heatmap'),
+      ...connections
+        .filter(c => c.source === findCardIdByType('markdown') || c.target === findCardIdByType('markdown'))
+        .flatMap(c => [c.source, c.target])
+    ];
+
+    document.querySelectorAll('.card').forEach(card => {
+      if (activeCards.includes(card.id)) {
+        card.classList.add('in-focus');
+      }
+    });
+
+    showToast('Focus Mode：只突出当前 Mission 的核心证据链');
+    addRecorderStep('focus', '进入 Focus Mode', null);
+  }
+
+  function exitFocus() {
+    focusMode = false;
+    document.getElementById('focus-overlay').classList.remove('show');
+    document.querySelectorAll('.card').forEach(card => card.classList.remove('in-focus'));
+  }
+
+  function setLayer(layer, btn) {
+    document.querySelectorAll('.layer-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+
+    const trace = document.querySelector('.trace-card');
+    const heatmap = document.querySelector('.heatmap-card');
+    const markdown = document.querySelector('.markdown-card');
+
+    document.querySelectorAll('.card').forEach(c => c.style.opacity = '1');
+
+    if (layer === 'model') {
+      if (trace) trace.style.opacity = '0.45';
+      if (heatmap) heatmap.style.opacity = '1';
+      if (markdown) markdown.style.opacity = '1';
+      showToast('模型层：突出 Q/K/V、Attention Heatmap 与公式解释');
+    } else if (layer === 'framework') {
+      if (trace) trace.style.opacity = '1';
+      if (heatmap) heatmap.style.opacity = '0.6';
+      showToast('框架层：突出 Request Timeline、prefill/decode、KV alloc');
+    } else {
+      document.querySelectorAll('.card').forEach(c => c.style.opacity = '0.8');
+      if (trace) trace.style.opacity = '1';
+      showToast('系统层：关注延迟、资源、吞吐和过程证据');
+    }
+
+    addRecorderStep('layer_switch', `切换 Layer：${layer}`, null);
+  }
+
+  // ============================================================
+  // MINIMAP
+  // ============================================================
+
+  function updateMinimap() {
+    const mini = document.getElementById('minimap');
+    const vp = document.getElementById('minimap-viewport');
+    if (!mini || !vp) return;
+
+    mini.querySelectorAll('.minimap-card').forEach(x => x.remove());
+
+    const ratioX = 160 / 1600;
+    const ratioY = 100 / 1000;
+
+    Object.values(cards).forEach(card => {
+      const el = document.getElementById(card.id);
+      if (!el) return;
+
+      const m = document.createElement('div');
+      m.className = 'minimap-card';
+      m.style.left = (card.x * ratioX) + 'px';
+      m.style.top = (card.y * ratioY) + 'px';
+      m.style.width = Math.max(8, el.offsetWidth * ratioX) + 'px';
+      m.style.height = Math.max(5, el.offsetHeight * ratioY) + 'px';
+
+      if (card.type === 'chat') m.style.background = '#bc8cff';
+      if (card.type === 'heatmap') m.style.background = '#d29922';
+      if (card.type === 'markdown') m.style.background = '#58a6ff';
+      if (card.type === 'quiz') m.style.background = '#f85149';
+
+      mini.appendChild(m);
+    });
+
+    const wrapW = canvasWrap.clientWidth;
+    const wrapH = canvasWrap.clientHeight;
+
+    vp.style.left = Math.max(0, -panX / scale * ratioX) + 'px';
+    vp.style.top = Math.max(0, -panY / scale * ratioY) + 'px';
+    vp.style.width = Math.min(160, wrapW / scale * ratioX) + 'px';
+    vp.style.height = Math.min(100, wrapH / scale * ratioY) + 'px';
+  }
+
+  // ============================================================
+  // UTILITIES
+  // ============================================================
+
+  function getSpawnX() {
+    return Math.max(120, (-panX + 520) / scale + Math.random() * 80);
+  }
+
+  function getSpawnY() {
+    return Math.max(100, (-panY + 220) / scale + Math.random() * 100);
+  }
+
+  function findCardIdByType(type) {
+    const found = Object.values(cards).find(c => c.type === type && document.getElementById(c.id));
+    return found ? found.id : null;
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.style.display = 'block';
+
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+      toast.style.display = 'none';
+    }, 2200);
+  }
+
+  function showTip() {
+    showToast('提示：直接选中 Markdown 中的文字，或点击 Shape 行，即可 Ask Coach');
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  }
+
+  // ============================================================
+  // BOOT
+  // ============================================================
+
+  window.addEventListener('load', () => {
+    addRecorderStep('session_start', '进入 Mission Studio Canvas Demo', null);
+
+    // Delay heatmap drawing until cards are created
+    const originalStartDemo = window.startDemo;
+    window.startDemo = function() {
+      document.getElementById('intro-overlay').style.display = 'none';
+      initCards();
+
+      setTimeout(() => {
+        drawHeatmap('prefill');
+        addRecorderStep('mission_loaded', '加载 Mission A1：看懂 Attention Shape', findCardIdByType('mission'));
+        showToast('欢迎！试试选中 Markdown 里的 K = [1, 8, 12, 128]');
+      }, 100);
+    };
+  });
+
+  </script>
+  </body>
+  </html>

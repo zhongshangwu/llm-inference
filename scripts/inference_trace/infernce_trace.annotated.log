@@ -1,0 +1,330 @@
+#==============================================================================
+# inference_trace 带注释解读版
+# 原始文件: infernce_trace.log
+# 场景: qwen3-8b, prompt="解释一下注意力机制", max_tokens=8, Ascend NPU
+# 阅读提示: 以 # 开头的行是注释；INFERENCE_TRACE 行是原始 trace
+#==============================================================================
+
+INFO 06-08 08:44:00 [__init__.py:44] Available plugins for group vllm.platform_plugins:
+INFO 06-08 08:44:00 [__init__.py:46] - ascend -> vllm_ascend:register
+INFO 06-08 08:44:00 [__init__.py:49] All plugins in this group will be loaded. Set `VLLM_PLUGINS` to control which plugins to load.
+INFO 06-08 08:44:00 [__init__.py:239] Platform plugin ascend is activated
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 0】脚本启动
+# run_offline_trace.py 开始执行。模型 qwen3-8b，max_tokens=8，已开启 VLLM_INFERENCE_TRACE=1
+# 下面 WARNING 说 Unknown env var 是正常的——trace 变量是 vllm-ascend 扩展，上游 vLLM 不认识
+# ══════════════════════════════════════════════════════════════════════════════
+
+[run_offline_trace] model='/data/models/qwen3-8b' served='qwen3-8b' max_tokens=8 trace=1
+INFO 06-08 08:44:07 [__init__.py:110] Registered model loader `<class 'vllm_ascend.model_loader.netloader.netloader.ModelNetLoaderElastic'>` with load format `netloader`
+INFO 06-08 08:44:07 [__init__.py:110] Registered model loader `<class 'vllm_ascend.model_loader.rfork.rfork_loader.RForkModelLoader'>` with load format `rfork`
+INFO 06-08 08:44:07 [utils.py:233] non-default args: {'trust_remote_code': True, 'dtype': 'float16', 'max_model_len': 16384, 'gpu_memory_utilization': 0.85, 'max_num_seqs': 8, 'disable_log_stats': True, 'model': '/data/models/qwen3-8b'}
+WARNING 06-08 08:44:07 [envs.py:1717] Unknown vLLM environment variable detected: VLLM_CASE01_PROFILE
+WARNING 06-08 08:44:07 [envs.py:1717] Unknown vLLM environment variable detected: VLLM_INFERENCE_TRACE
+WARNING 06-08 08:44:07 [envs.py:1717] Unknown vLLM environment variable detected: VLLM_INFERENCE_TRACE_MAX_IDS
+# 【阶段 0 续】解析模型架构 Qwen3ForCausalLM，max_model_len=16384，开启 chunked prefill
+
+INFO 06-08 08:44:07 [model.py:533] Resolved architecture: Qwen3ForCausalLM
+INFO 06-08 08:44:07 [model.py:1582] Using max model len 16384
+INFO 06-08 08:44:07 [scheduler.py:231] Chunked prefill is enabled with max_num_batched_tokens=8192.
+INFO 06-08 08:44:07 [vllm.py:754] Asynchronous scheduling is enabled.
+WARNING 06-08 08:44:07 [platform.py:749] Parameter '--disable-cascade-attn' is a GPU-specific feature. Resetting to False for Ascend.
+WARNING 06-08 08:44:07 [platform.py:838] Ignored parameter 'disable_flashinfer_prefill'. This is a GPU-specific feature not supported on Ascend. Resetting to False.
+INFO 06-08 08:44:07 [ascend_config.py:425] Dynamic EPLB is False
+INFO 06-08 08:44:07 [ascend_config.py:426] The number of redundant experts is 0
+INFO 06-08 08:44:07 [platform.py:354] PIECEWISE compilation enabled on NPU. use_inductor not supported - using only ACL Graph mode
+INFO 06-08 08:44:07 [utils.py:549] Calculated maximum supported batch sizes for ACL graph: 48
+WARNING 06-08 08:44:07 [utils.py:550] Currently, communication is performed using FFTS+ method, which reduces the number of available streams and, as a result, limits the range of runtime shapes that can be handled. To both improve communication performance and increase the number of supported shapes, set HCCL_OP_EXPANSION_MODE=AIV.
+INFO 06-08 08:44:07 [utils.py:582] No adjustment needed for ACL graph batch sizes: Qwen3ForCausalLM model (layers: 36) with 4 sizes
+INFO 06-08 08:44:07 [utils.py:1114] Block size is set to 128 if prefix cache or chunked prefill is enabled.
+INFO 06-08 08:44:07 [platform.py:502] Set PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+INFO 06-08 08:44:07 [compilation.py:289] Enabled custom fusions: norm_quant, act_quant
+# 【阶段 0 续】EngineCore 子进程启动，这是真正跑推理的 worker（pid=25188）
+
+(EngineCore pid=25188) INFO 06-08 08:44:08 [core.py:103] Initializing a V1 LLM engine (v0.18.0) with config: model='/data/models/qwen3-8b', speculative_config=None, tokenizer='/data/models/qwen3-8b', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=True, dtype=torch.float16, max_seq_len=16384, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=True, quantization=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=npu, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False), seed=0, served_model_name=/data/models/qwen3-8b, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'vllm_ascend.compilation.compiler_interface.AscendCompiler', 'custom_ops': ['all'], 'splitting_ops': ['vllm::unified_attention', 'vllm::unified_attention_with_output', 'vllm::unified_mla_attention', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::gdn_attention_core', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::kda_attention', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update', 'vllm::mla_forward'], 'compile_mm_encoder': False, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.PIECEWISE: 1>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': True, 'fuse_act_quant': True, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 8, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': True, 'static_all_moe_layers': []}
+(EngineCore pid=25188) WARNING 06-08 08:44:09 [warnings.py:110] /vllm-workspace/vllm-ascend/vllm_ascend/patch/worker/patch_weight_utils.py:80: DeprecationWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html
+(EngineCore pid=25188) INFO 06-08 08:44:13 [parallel_state.py:1395] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://172.17.0.14:41333 backend=hccl
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+(EngineCore pid=25188) INFO 06-08 08:44:13 [parallel_state.py:1717] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+(EngineCore pid=25188) INFO 06-08 08:44:15 [cpu_binding.py:320] [cpu_bind_mode] mode=topo_affinity rank=0 visible_npus=[0]
+(EngineCore pid=25188) INFO 06-08 08:44:15 [cpu_binding.py:367] The CPU allocation plan is as follows:
+(EngineCore pid=25188) INFO 06-08 08:44:15 [cpu_binding.py:372] NPU0: main=[146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189]  acl=[190]  release=[[191]]
+(EngineCore pid=25188) INFO 06-08 08:44:15 [cpu_binding.py:394] [migrate] NPU:0 -> NUMA [6]
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 1】加载模型权重（约 44 秒）
+# 5 个 safetensors 分片，共约 15.3 GB 载入 NPU 显存
+# ══════════════════════════════════════════════════════════════════════════════
+
+(EngineCore pid=25188) INFO 06-08 08:44:16 [model_runner_v1.py:2638] Starting to load model /data/models/qwen3-8b...
+(EngineCore pid=25188) INFO 06-08 08:44:17 [compilation.py:942] Using OOT custom backend for compilation.
+(EngineCore pid=25188) INFO 06-08 08:44:18 [compilation.py:942] Using OOT custom backend for compilation.
+(EngineCore pid=25188) 
+Loading safetensors checkpoint shards:   0% Completed | 0/5 [00:00<?, ?it/s]
+(EngineCore pid=25188) 
+Loading safetensors checkpoint shards:  20% Completed | 1/5 [00:09<00:38,  9.51s/it]
+(EngineCore pid=25188) 
+Loading safetensors checkpoint shards:  40% Completed | 2/5 [00:21<00:32, 10.95s/it]
+(EngineCore pid=25188) 
+Loading safetensors checkpoint shards:  60% Completed | 3/5 [00:33<00:22, 11.26s/it]
+(EngineCore pid=25188) 
+Loading safetensors checkpoint shards:  80% Completed | 4/5 [00:40<00:09,  9.75s/it]
+(EngineCore pid=25188) 
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:43<00:00,  7.37s/it]
+(EngineCore pid=25188) 
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:43<00:00,  8.74s/it]
+(EngineCore pid=25188) 
+(EngineCore pid=25188) INFO 06-08 08:45:01 [default_loader.py:384] Loading weights took 43.74 seconds
+(EngineCore pid=25188) INFO 06-08 08:45:03 [model_runner_v1.py:2665] Loading model weights took 15.2859 GB
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 2】torch.compile 编译 + 首次 profiling 预热（约 29 秒）
+# 接下来大量 phase=aclgraph 是编译期的「空跑」，还不是用户请求
+# ══════════════════════════════════════════════════════════════════════════════
+
+(EngineCore pid=25188) INFO 06-08 08:45:12 [backends.py:988] Using cache directory: /root/.cache/vllm/torch_compile_cache/d5009673be/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore pid=25188) INFO 06-08 08:45:12 [backends.py:1048] Dynamo bytecode transform time: 9.05 s
+(EngineCore pid=25188) INFO 06-08 08:45:29 [backends.py:387] Compiling a graph for compile range (1, 8192) takes 14.23 s
+# 【aclgraph 预热 batch=8192】path=eager：逐层走 Python forward 做 Dynamo 编译，不录 NPU graph
+# num_tokens=8192 = max_num_batched_tokens 上限。Qwen3 共 36 层 → step 1~37 每层一条
+
+(EngineCore pid=25188) INFO 06-08 08:45:32 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=1 path=eager runtime_mode=NONE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=8192,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=no_graph_replay_forward_in_python
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=2 path=eager num_tokens=8192 note=no_graph_replay_forward_in_python
+(EngineCore pid=25188) INFO 06-08 08:45:32 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=37 path=eager runtime_mode=NONE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=8192,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=no_graph_replay_forward_in_python
+
+# 【aclgraph 预热结束】上面 step 1~37 可整体忽略，除非排查 compile 问题
+
+(EngineCore pid=25188) INFO 06-08 08:45:32 [monitor.py:48] torch.compile and initial profiling/warmup run together took 29.16 s in total
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 3】分配 KV Cache
+# 剩余显存约 9 GiB → 可存 65408 个 token 的 K/V；block_size=128
+# ══════════════════════════════════════════════════════════════════════════════
+
+(EngineCore pid=25188) INFO 06-08 08:45:34 [worker.py:357] Available KV cache memory: 9.00 GiB
+(EngineCore pid=25188) INFO 06-08 08:45:34 [kv_cache_utils.py:1316] GPU KV cache size: 65,408 tokens
+(EngineCore pid=25188) INFO 06-08 08:45:34 [kv_cache_utils.py:1321] Maximum concurrency for 16,384 tokens per request: 3.99x
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 4】捕获 ACL Graph（Ascend 版 CUDA Graph）
+# 对 batch token 数 8/4/2/1 四种 shape 各录一次 graph，供后续 replay 加速
+# path=eager → path=capture：从空跑变为首次录制 NPU 计算图
+# ══════════════════════════════════════════════════════════════════════════════
+
+(EngineCore pid=25188) 
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/4 [00:00<?, ?it/s](EngineCore pid=25188) INFO 06-08 08:45:35 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=38 path=eager runtime_mode=NONE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=8,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=no_graph_replay_forward_in_python
+#   ... aclgraph 省略 72 条（每层/每步模式相同）: step=39 path=eager num_tokens=8 note=no_graph_replay_forward_in_python
+(EngineCore pid=25188) INFO 06-08 08:45:35 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=111 path=capture runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=8,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=first_time_record_npu_graph_for_this_batch_shape
+
+
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  25%|██▌       | 1/4 [00:00<00:00,  4.20it/s](EngineCore pid=25188) INFO 06-08 08:45:35 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=112 path=eager runtime_mode=NONE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=4,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=no_graph_replay_forward_in_python
+#   ... aclgraph 省略 72 条（每层/每步模式相同）: step=113 path=eager num_tokens=4 note=no_graph_replay_forward_in_python
+(EngineCore pid=25188) INFO 06-08 08:45:36 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=185 path=capture runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=4,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=first_time_record_npu_graph_for_this_batch_shape
+
+
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  50%|█████     | 2/4 [00:00<00:00,  4.47it/s](EngineCore pid=25188) INFO 06-08 08:45:36 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=186 path=eager runtime_mode=NONE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=2,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=no_graph_replay_forward_in_python
+#   ... aclgraph 省略 72 条（每层/每步模式相同）: step=187 path=eager num_tokens=2 note=no_graph_replay_forward_in_python
+(EngineCore pid=25188) INFO 06-08 08:45:36 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=259 path=capture runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=2,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=first_time_record_npu_graph_for_this_batch_shape
+
+
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  75%|███████▌  | 3/4 [00:00<00:00,  4.45it/s](EngineCore pid=25188) INFO 06-08 08:45:36 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=260 path=eager runtime_mode=NONE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=no_graph_replay_forward_in_python
+#   ... aclgraph 省略 72 条（每层/每步模式相同）: step=261 path=eager num_tokens=1 note=no_graph_replay_forward_in_python
+(EngineCore pid=25188) INFO 06-08 08:45:36 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=333 path=capture runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=first_time_record_npu_graph_for_this_batch_shape
+
+
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 4/4 [00:00<00:00,  4.48it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 4/4 [00:00<00:00,  4.45it/s]
+# 【阶段 4 结束】Graph capturing 完成，引擎初始化共约 34 秒。从这里开始才是用户请求
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 5】★ 用户请求开始 ★
+# Prompt: 「解释一下注意力机制」→ 4 个 token（见 prompt_token_ids）
+# request_id 从 0 变为 0-9334bc50（进入 engine 后分配的内部 ID）
+# ══════════════════════════════════════════════════════════════════════════════
+
+(EngineCore pid=25188) INFO 06-08 08:45:37 [gpu_model_runner.py:5841] Graph capturing finished in 2 secs, took 0.03 GiB
+(EngineCore pid=25188) INFO 06-08 08:45:37 [core.py:281] init engine (profile, create kv cache, warmup model) took 33.96 seconds
+(EngineCore pid=25188) INFO 06-08 08:45:38 [platform.py:354] PIECEWISE compilation enabled on NPU. use_inductor not supported - using only ACL Graph mode
+(EngineCore pid=25188) INFO 06-08 08:45:38 [utils.py:549] Calculated maximum supported batch sizes for ACL graph: 48
+(EngineCore pid=25188) WARNING 06-08 08:45:38 [utils.py:550] Currently, communication is performed using FFTS+ method, which reduces the number of available streams and, as a result, limits the range of runtime shapes that can be handled. To both improve communication performance and increase the number of supported shapes, set HCCL_OP_EXPANSION_MODE=AIV.
+(EngineCore pid=25188) INFO 06-08 08:45:38 [utils.py:582] No adjustment needed for ACL graph batch sizes: Qwen3ForCausalLM model (layers: 36) with 4 sizes
+(EngineCore pid=25188) INFO 06-08 08:45:38 [platform.py:502] Set PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+INFO 06-08 08:45:38 [llm.py:391] Supported tasks: ['generate']
+
+# 【5.1 tokenize】InputProcessor 把用户字符串切成 token id
+# prompt_token_ids=[104136,100158,108260,100674] 对应「解释一下注意力机制」
+# temperature=0.0 → 贪心解码，无随机性
+
+Rendering prompts:   0%|          | 0/1 [00:00<?, ?it/s]INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=tokenize step=1 request_id=0 input_type=token prompt_len=4 prompt_token_ids=[104136,100158,108260,100674] has_prompt_embeds=false mm_features=none max_tokens=8 temperature=0.0000
+
+Rendering prompts: 100%|██████████| 1/1 [00:00<00:00, 18.74it/s]
+
+# 【5.2 kv_alloc】为 prompt 的 4 个 token 分配 KV cache block（new_block_ids=[1]）
+# prefix_cache_hit=false：没有命中前缀缓存（首次请求）
+
+Processed prompts:   0%|          | 0/1 [00:00<?, ?it/s, est. speed input: 0.00 toks/s, output: 0.00 toks/s](EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=334 request_id=0-9334bc50 num_new_tokens=4 num_computed_before=0 num_tokens_total=4 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[1] prefix_cache_hit=false
+# 【5.3 schedule】Scheduler 决定本 step 做 prefill（处理 prompt，不是 decode）
+# step_kind=prefill, total_tokens=4, num_running=1
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=335 step_kind=prefill num_running=1 num_waiting=0 total_tokens=4 num_scheduled_reqs=1 num_preempted=0
+# 【5.4 schedule_req】本请求调度详情：
+#   num_scheduled_tokens=4  → 本 step 要算 4 个 prompt token
+#   req_phase=chunked_prefill → 分块 prefill（此处 prompt 短，一次算完）
+#   is_new=true → 新请求首次上车
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=336 request_id=0-9334bc50 num_scheduled_tokens=4 num_computed_tokens=4 num_tokens_total=4 req_phase=chunked_prefill step_kind=prefill is_new=true
+# 【5.5 ascend_attn_state】Ascend 注意力状态=PrefillNoCache（prefill 且 KV 尚未写入 cache）
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=337 attn_state=PrefillNoCache num_reqs=1 per_req_tokens=[4] per_req_valid_tokens=[4] num_computed_tokens=[0]
+# 【5.6 prepare_inputs】组装本 batch 的 input_ids 和 positions
+# positions=[0,1,2,3]：4 个 token 在序列中的绝对位置
+# num_computed_tokens=[0]：此前已算过 0 个 token（全新序列）
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=338 num_reqs=1 total_tokens=4 per_req_tokens=[4] req_ids=[0-9334bc50] input_ids=[104136,100158,108260,100674] positions=[0,1,2,3] num_computed_tokens=[0] ascend_attn_state=PrefillNoCache with_prefill=true
+# 【5.7 embed】token id → embedding 向量（在 model.forward 内部的 embedding layer）
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=339 num_tokens=4 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[104136,100158,108260,100674]
+# 【5.8 aclgraph replay】36 层 Transformer 各 replay 一次已缓存的 NPU graph
+# num_tokens=4 匹配 prefill batch；path=replay = 低 host 开销复用计算图
+# 下面 step 340~375 共 36 条，每层一条，模式相同
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [acl_graph.py:224] Replaying aclgraph
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=340 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=4,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=341 path=replay num_tokens=4 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=376 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=4,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+# 【5.9 forward】prefill 前向结束：4 个 token 过 36 层 Transformer，输出 logits
+# logits_shape=[1,151936]：词表 151936，采样时取最后一个位置的分布
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=377 num_reqs=1 num_tokens_unpadded=4 num_tokens_padded=4 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=PrefillNoCache
+# 【5.10 kv_alloc】prefill 完成，4 个 prompt token 的 K/V 已写入 cache
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=378 request_id=0-9334bc50 num_new_tokens=1 num_computed_before=4 num_tokens_total=4 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[] prefix_cache_hit=false
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 6】Decode 循环（共 8 步，每步生成 1 个 token）
+# step_kind: prefill → uniform_decode；每步 num_scheduled_tokens=1
+# 单步链路: schedule → prepare_inputs → embed → aclgraph×36 → forward → kv_alloc → detokenize
+# ══════════════════════════════════════════════════════════════════════════════
+# 【6.1 第 1 个生成 token】input_ids=[-1] 是占位符，positions=[4] 表示序列第 5 个位置
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=379 step_kind=uniform_decode num_running=1 num_waiting=0 total_tokens=1 num_scheduled_reqs=1 num_preempted=0
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=380 request_id=0-9334bc50 num_scheduled_tokens=1 num_computed_tokens=5 num_tokens_total=4 req_phase=decode step_kind=uniform_decode is_new=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=381 attn_state=DecodeOnly num_reqs=1 per_req_tokens=[1] per_req_valid_tokens=[1] num_computed_tokens=[4]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=382 num_reqs=1 total_tokens=1 per_req_tokens=[1] req_ids=[0-9334bc50] input_ids=[-1] positions=[4] num_computed_tokens=[4] ascend_attn_state=DecodeOnly with_prefill=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=383 num_tokens=1 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[-1]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=384 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=385 path=replay num_tokens=1 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=420 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=421 num_reqs=1 num_tokens_unpadded=1 num_tokens_padded=1 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=DecodeOnly
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=422 request_id=0-9334bc50 num_new_tokens=1 num_computed_before=5 num_tokens_total=5 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[] prefix_cache_hit=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=423 step_kind=uniform_decode num_running=1 num_waiting=0 total_tokens=1 num_scheduled_reqs=1 num_preempted=0
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=424 request_id=0-9334bc50 num_scheduled_tokens=1 num_computed_tokens=6 num_tokens_total=5 req_phase=decode step_kind=uniform_decode is_new=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=425 attn_state=DecodeOnly num_reqs=1 per_req_tokens=[1] per_req_valid_tokens=[1] num_computed_tokens=[5]
+# 【6.2 detokenize】采样 token_id=18493 → 汉字「在」（第 1 个生成 token）
+# 注意：detokenize 在主进程打印（无 EngineCore pid 前缀）；sample 阶段无独立 trace 行
+
+INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=2 request_id=0-9334bc50 new_token_ids=[18493] output_text_len=1 output_text_tail=在 is_prefilling=false
+# 【6.3~6.8】第 2~7 个 token 重复相同 decode 模式，output_text_tail 依次为：
+#   在深度 → 在深度学习 → 在深度学习中的 → 在深度学习中的作用 → 在深度学习中的作用，
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=426 num_reqs=1 total_tokens=1 per_req_tokens=[1] req_ids=[0-9334bc50] input_ids=[-1] positions=[5] num_computed_tokens=[5] ascend_attn_state=DecodeOnly with_prefill=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=427 num_tokens=1 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[-1]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=428 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=429 path=replay num_tokens=1 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=464 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=465 num_reqs=1 num_tokens_unpadded=1 num_tokens_padded=1 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=DecodeOnly
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=466 request_id=0-9334bc50 num_new_tokens=1 num_computed_before=6 num_tokens_total=6 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[] prefix_cache_hit=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=467 step_kind=uniform_decode num_running=1 num_waiting=0 total_tokens=1 num_scheduled_reqs=1 num_preempted=0
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=468 request_id=0-9334bc50 num_scheduled_tokens=1 num_computed_tokens=7 num_tokens_total=6 req_phase=decode step_kind=uniform_decode is_new=false
+INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=3 request_id=0-9334bc50 new_token_ids=[102217] output_text_len=3 output_text_tail=在深度 is_prefilling=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=469 attn_state=DecodeOnly num_reqs=1 per_req_tokens=[1] per_req_valid_tokens=[1] num_computed_tokens=[6]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=470 num_reqs=1 total_tokens=1 per_req_tokens=[1] req_ids=[0-9334bc50] input_ids=[-1] positions=[6] num_computed_tokens=[6] ascend_attn_state=DecodeOnly with_prefill=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=471 num_tokens=1 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[-1]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=472 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=473 path=replay num_tokens=1 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=508 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=509 num_reqs=1 num_tokens_unpadded=1 num_tokens_padded=1 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=DecodeOnly
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=510 request_id=0-9334bc50 num_new_tokens=1 num_computed_before=7 num_tokens_total=7 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[] prefix_cache_hit=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=511 step_kind=uniform_decode num_running=1 num_waiting=0 total_tokens=1 num_scheduled_reqs=1 num_preempted=0
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=512 request_id=0-9334bc50 num_scheduled_tokens=1 num_computed_tokens=8 num_tokens_total=7 req_phase=decode step_kind=uniform_decode is_new=false
+INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=4 request_id=0-9334bc50 new_token_ids=[100134] output_text_len=5 output_text_tail=在深度学习 is_prefilling=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=513 attn_state=DecodeOnly num_reqs=1 per_req_tokens=[1] per_req_valid_tokens=[1] num_computed_tokens=[7]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=514 num_reqs=1 total_tokens=1 per_req_tokens=[1] req_ids=[0-9334bc50] input_ids=[-1] positions=[7] num_computed_tokens=[7] ascend_attn_state=DecodeOnly with_prefill=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=515 num_tokens=1 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[-1]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=516 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=517 path=replay num_tokens=1 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=552 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=553 num_reqs=1 num_tokens_unpadded=1 num_tokens_padded=1 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=DecodeOnly
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=554 request_id=0-9334bc50 num_new_tokens=1 num_computed_before=8 num_tokens_total=8 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[] prefix_cache_hit=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=555 step_kind=uniform_decode num_running=1 num_waiting=0 total_tokens=1 num_scheduled_reqs=1 num_preempted=0
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=556 request_id=0-9334bc50 num_scheduled_tokens=1 num_computed_tokens=9 num_tokens_total=8 req_phase=decode step_kind=uniform_decode is_new=false
+INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=5 request_id=0-9334bc50 new_token_ids=[101047] output_text_len=7 output_text_tail=在深度学习中的 is_prefilling=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=557 attn_state=DecodeOnly num_reqs=1 per_req_tokens=[1] per_req_valid_tokens=[1] num_computed_tokens=[8]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=558 num_reqs=1 total_tokens=1 per_req_tokens=[1] req_ids=[0-9334bc50] input_ids=[-1] positions=[8] num_computed_tokens=[8] ascend_attn_state=DecodeOnly with_prefill=false
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=559 num_tokens=1 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[-1]
+(EngineCore pid=25188) INFO 06-08 08:45:38 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=560 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=561 path=replay num_tokens=1 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=596 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=597 num_reqs=1 num_tokens_unpadded=1 num_tokens_padded=1 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=DecodeOnly
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=598 request_id=0-9334bc50 num_new_tokens=1 num_computed_before=9 num_tokens_total=9 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[] prefix_cache_hit=false
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=599 step_kind=uniform_decode num_running=1 num_waiting=0 total_tokens=1 num_scheduled_reqs=1 num_preempted=0
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=600 request_id=0-9334bc50 num_scheduled_tokens=1 num_computed_tokens=10 num_tokens_total=9 req_phase=decode step_kind=uniform_decode is_new=false
+INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=6 request_id=0-9334bc50 new_token_ids=[100154] output_text_len=9 output_text_tail=在深度学习中的作用 is_prefilling=false
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=601 attn_state=DecodeOnly num_reqs=1 per_req_tokens=[1] per_req_valid_tokens=[1] num_computed_tokens=[9]
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=602 num_reqs=1 total_tokens=1 per_req_tokens=[1] req_ids=[0-9334bc50] input_ids=[-1] positions=[9] num_computed_tokens=[9] ascend_attn_state=DecodeOnly with_prefill=false
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=603 num_tokens=1 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[-1]
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=604 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=605 path=replay num_tokens=1 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=640 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=641 num_reqs=1 num_tokens_unpadded=1 num_tokens_padded=1 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=DecodeOnly
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=kv_alloc step=642 request_id=0-9334bc50 num_new_tokens=1 num_computed_before=10 num_tokens_total=10 num_new_computed_tokens=0 num_external_computed_tokens=0 num_lookahead_tokens=0 new_block_ids=[] prefix_cache_hit=false
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=643 step_kind=uniform_decode num_running=1 num_waiting=0 total_tokens=1 num_scheduled_reqs=1 num_preempted=0
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=schedule_req step=644 request_id=0-9334bc50 num_scheduled_tokens=1 num_computed_tokens=11 num_tokens_total=10 req_phase=decode step_kind=uniform_decode is_new=false
+INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=7 request_id=0-9334bc50 new_token_ids=[3837] output_text_len=10 output_text_tail=在深度学习中的作用， is_prefilling=false
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=ascend_attn_state step=645 attn_state=DecodeOnly num_reqs=1 per_req_tokens=[1] per_req_valid_tokens=[1] num_computed_tokens=[10]
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=prepare_inputs step=646 num_reqs=1 total_tokens=1 per_req_tokens=[1] req_ids=[0-9334bc50] input_ids=[-1] positions=[10] num_computed_tokens=[10] ascend_attn_state=DecodeOnly with_prefill=false
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=embed step=647 num_tokens=1 path=token_ids_to_embedding_layer_inside_model input_ids_sample=[-1]
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=648 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+#   ... aclgraph 省略 35 条（每层/每步模式相同）: step=649 path=replay num_tokens=1 note=reuse_cached_npu_graph_low_host_overhead
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=aclgraph step=684 path=replay runtime_mode=PIECEWISE wrapper_mode=PIECEWISE batch_desc=BatchDescriptor(num_tokens=1,_num_reqs=None,_uniform=False,_has_lora=False,_num_active_loras=0) note=reuse_cached_npu_graph_low_host_overhead
+
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=forward step=685 num_reqs=1 num_tokens_unpadded=1 num_tokens_padded=1 cudagraph_mode=PIECEWISE logits_shape=[1,151936] has_mm_embeds=false use_input_ids=true ascend_attn_state=DecodeOnly
+# ══════════════════════════════════════════════════════════════════════════════
+# 【阶段 7】请求结束
+# ══════════════════════════════════════════════════════════════════════════════
+# 【7.1】最后一次 forward 后 schedule=empty：已达 max_tokens=8，不再调度
+
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=686 step_kind=empty num_running=1 num_waiting=0 total_tokens=0 num_scheduled_reqs=0 num_preempted=0
+INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=8 request_id=0-9334bc50 new_token_ids=[101034] output_text_len=12 output_text_tail=在深度学习中的作用，以及 is_prefilling=false
+
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=kv_free step=687 request_id=0-9334bc50 num_computed_tokens=11 num_tokens=12
+# 【7.3 kv_free】释放该请求占用的 KV cache block
+
+(EngineCore pid=25188) INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=schedule step=688 step_kind=empty num_running=0 num_waiting=0 total_tokens=0 num_scheduled_reqs=0 num_preempted=0
+# 【7.2 detokenize】第 8 个（最后一个）生成 token「它」(token_id=99652)
+
+INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=detokenize step=9 request_id=0-9334bc50 new_token_ids=[99652] output_text_len=13 output_text_tail=在深度学习中的作用，以及它 is_prefilling=false
+# 【7.3 output】finish_reason=length：因达到 max_tokens 停止（非 EOS）
+# total_output_tokens=8：生成了 8 个 token
+
+INFO 06-08 08:45:39 [inference_trace.py:158] INFERENCE_TRACE phase=output step=10 request_id=0-9334bc50 finish_reason=length stop_reason=none total_output_tokens=8
+
+Processed prompts: 100%|██████████| 1/1 [00:00<00:00,  2.09it/s, est. speed input: 8.36 toks/s, output: 16.72 toks/s]
+Processed prompts: 100%|██████████| 1/1 [00:00<00:00,  2.09it/s, est. speed input: 8.36 toks/s, output: 16.72 toks/s]
+Processed prompts: 100%|██████████| 1/1 [00:00<00:00,  2.09it/s, est. speed input: 8.36 toks/s, output: 16.72 toks/s]
+(EngineCore pid=25188) INFO 06-08 08:45:39 [core.py:1201] Shutdown initiated (timeout=0)
+(EngineCore pid=25188) INFO 06-08 08:45:39 [core.py:1224] Shutdown complete
+# 【最终结果】
+# Prompt:   解释一下注意力机制
+# Generated: 在深度学习中的作用，以及它
+
+Prompt: '解释一下注意力机制'
+Generated: '在深度学习中的作用，以及它'
+Token count: 8
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
